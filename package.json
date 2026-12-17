@@ -7,13 +7,22 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "prototype": "node scripts/prototype.mjs",
+    "test": "node --test scripts/*.test.mjs",
+    "test:browser": "node scripts/browser-test.mjs",
+    "verify": "npm run lint && npm test && npm run build && npm run test:browser"
   },
   "dependencies": {
+    "@fontsource-variable/dm-sans": "^5.3.1",
+    "@fontsource-variable/manrope": "^5.3.2",
+    "@fontsource-variable/newsreader": "^5.3.1",
+    "@react-three/fiber": "^9.8.2",
     "@tailwindcss/postcss": "^4.2.2",
     "lucide-react": "^0.555.0",
     "react": "^19.2.0",
-    "react-dom": "^19.2.0"
+    "react-dom": "^19.2.0",
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",
@@ -21,10 +30,12 @@
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^5.1.1",
     "autoprefixer": "^10.4.22",
+    "axe-core": "^4.14.1",
     "eslint": "^9.39.1",
     "eslint-plugin-react-hooks": "^7.0.1",
     "eslint-plugin-react-refresh": "^0.4.24",
     "globals": "^16.5.0",
+    "playwright": "^1.66.0",
     "postcss": "^8.5.6",
     "tailwindcss": "^4.1.17",
     "vite": "npm:rolldown-vite@7.2.5"

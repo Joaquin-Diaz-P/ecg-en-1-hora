@@ -1,0 +1,211 @@
+// Ejecuta el paquete de producción desde memoria sin publicar ni enviar analítica.
+import { chromium, webkit, firefox, devices } from 'playwright'
+import { readFileSync, mkdtempSync, mkdirSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { resolve, sep } from 'node:path'
+import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
+const require = createRequire(import.meta.url)
+const base = 'https://example.test/ecg-en-1-hora/'
+const profiles = [
+  [chromium, { viewport: { width: 1366, height: 850 } }, 'Chromium'],
+  [webkit, { viewport: { width: 1440, height: 900 } }, 'WebKit'],
+  [webkit, devices['iPhone 13'], 'iPhone'],
+  [webkit, devices['iPad (gen 7)'], 'iPad'],
+  [firefox, { viewport: { width: 1280, height: 800 } }, 'Firefox'],
+  [chromium, { viewport: { width: 360, height: 760 } }, 'sin WebGL'],
+]
+async function check([engine, options, name]) {
+  const fallback = name === 'sin WebGL'
+  const home =
+    engine === firefox && process.platform === 'darwin'
+      ? mkdtempSync(resolve(tmpdir(), 'ecg-firefox-'))
+      : null
+  if (home) {
+    // Crear las carpetas antes de arrancar Firefox evita que macOS proteja
+    // el directorio de descargas dentro del perfil temporal de prueba.
+    mkdirSync(resolve(home, 'Library/Application Support/Firefox/Profiles'), { recursive: true })
+    mkdirSync(resolve(home, 'Downloads'), { mode: 0o700 })
+  }
+  const b = await engine.launch({
+    env: home ? { ...process.env, HOME: home, CFFIXED_USER_HOME: home } : process.env,
+    args: engine === chromium ? [fallback ? '--disable-webgl' : '--enable-unsafe-swiftshader'] : [],
+  })
+  try {
+    const p = await b.newPage({ ...options, reducedMotion: 'reduce' })
+    const errors = []
+    p.setDefaultTimeout(10000)
+    p.on('pageerror', (e) => errors.push(e.message))
+    p.on('console', (m) => {
+      if (m.type() === 'error') errors.push(m.text().slice(0, 180))
+    })
+    // No interceptar las URL blob: internas del GLB en WebKit.
+    await p.route('https://**/*', (route) => {
+      const url = route.request().url()
+      if (!url.startsWith(base)) return route.fulfill({ body: '', contentType: 'text/javascript' })
+      const path = resolve(
+        'dist',
+        decodeURIComponent(url.slice(base.length).split(/[?#]/)[0]) || 'index.html',
+      )
+      if (!path.startsWith(resolve('dist') + sep)) throw Error('Ruta externa')
+      return route.fulfill({ path }).catch(() => {
+        errors.push('Falta ' + path)
+        return route.abort()
+      })
+    })
+    const btn = (name) => p.getByRole('button', { name, exact: true }).first().click()
+    const ready = async () => p.waitForSelector('.heart-render.ready,.heart-render.failed')
+    await p.goto(base)
+    await ready()
+    assert.equal(await p.locator('.head-row nav a[href="#inicio"]').count(), 1)
+    const gl = !!(await p.locator('.heart-render.ready').count())
+    console.log(name, p.viewportSize(), gl ? 'WebGL' : 'alternativa')
+    if (fallback) assert(!gl)
+    if (name === 'Chromium') assert(gl)
+    const axe = process.env.AXE === '1'
+    if (axe)
+      await p.addScriptTag({ content: readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8') })
+    for (const page of [
+      'inicio',
+      'como-leer',
+      'analisis-inicial',
+      'frecuencia',
+      'eje',
+      'por-partes',
+      'cardiopatia-isquemica',
+      'corazon/Q',
+      'arritmias',
+    ]) {
+      await p.goto(base + '#' + page)
+      await p.waitForTimeout(180)
+      if (page === 'corazon/Q' || page === 'arritmias') await ready()
+      if (page === 'cardiopatia-isquemica') {
+        await p.locator('.lesson-steps button').last().click()
+        assert.equal(await p.locator('main a[href="#corazon/derivaciones"]').count(), 1)
+        assert.equal(await p.locator('.locations .zoom').count(), 0)
+        if (gl) await p.waitForSelector('.atlas-heart .heart-render.ready')
+        for (const wall of [
+          'Anterior',
+          'Inferior',
+          'Lateral',
+          'Anteroseptal',
+          'Anterior extenso',
+          'Lateral alto',
+          'Ventrículo derecho',
+          'Posterior',
+        ]) {
+          await btn(wall)
+          if (wall === 'Posterior') assert.equal(await p.locator('.wall-leads svg').count(), 6)
+          if (gl && process.env.SHOTS) {
+            await p.waitForTimeout(300)
+            await p
+              .locator('.territories')
+              .screenshot({ path: process.env.SHOTS + '/' + name + wall + '.png' })
+          }
+        }
+      }
+      if (page === 'por-partes' && p.viewportSize().width <= 740) {
+        await p.locator('.mobile-wave').selectOption('QTc')
+        assert.match(await p.locator('.study-text h2').innerText(), /QT corregido/)
+      }
+      if (page === 'arritmias' && p.viewportSize().width <= 740) {
+        await btn('Filtrar')
+        await p.getByRole('searchbox').fill('flutter')
+        assert.equal(await p.locator('.result-list button').count(), 1)
+        await p.locator('.result-list button').click()
+        await p.locator('.quick-rhythm select').selectOption('taquicardia-sinusal')
+      }
+      if (page === 'arritmias') {
+        assert.equal(await p.locator('.originals .zoom').count(), 1)
+        assert.equal(await p.locator('button[aria-label="Flechas"]').count(), 0)
+        if (p.viewportSize().width <= 740)
+          await p.locator('.quick-rhythm select').selectOption('flutter-auricular')
+        else await btn('Flutter auricular')
+        await btn('2:1')
+        assert.match(await p.locator('.facts').innerText(), /150/)
+        await btn('4:1')
+        assert.match(await p.locator('.facts').innerText(), /75/)
+      }
+      if (page === 'arritmias' && gl) {
+        await btn('Cerrar corazón')
+        await btn('Abrir corazón')
+        const arrows = p.getByRole('button', { name: 'Etiquetas', exact: true })
+        assert.equal(await arrows.getAttribute('aria-pressed'), 'false')
+        await btn('Etiquetas')
+        if (name === 'Chromium') {
+          for (const entry of await p.locator('.result-list button').all()) {
+            await entry.click()
+            await p.locator('.rhythm-scrub').fill('260')
+            await p.evaluate(() =>
+              Promise.all(
+                [...document.querySelectorAll('.originals .zoom img')].map((img) => {
+                  const copy = new Image()
+                  copy.src = img.src
+                  return copy.decode()
+                }),
+              ),
+            )
+            assert.equal(await p.locator('.rhythm-scrub').inputValue(), '260')
+          }
+        }
+        await btn('Ampliar simulación')
+        await btn('Reducir simulación')
+      }
+      if (page === 'corazon/Q' && gl) {
+        const slider = p.locator('.timeline input')
+        assert.equal(await slider.inputValue(), '237')
+        await btn('Etiquetas')
+        assert.equal(await slider.inputValue(), '237')
+        await btn('Etiquetas')
+        await btn('Aurículas')
+        assert.equal(await slider.inputValue(), '105')
+        await btn('Repetir etapa')
+        await p.waitForTimeout(450)
+        const t = Number(await slider.inputValue())
+        assert(t >= 60 && t < 150)
+        await btn('Salir del bucle')
+        await btn('His')
+        await btn('Derivaciones')
+        await btn('Precordiales')
+        assert.equal(await p.locator('[data-lead]').count(), 12)
+        await btn('Ciclo')
+        await btn('q · Septo')
+        await btn('Etiquetas')
+      }
+      if (axe) {
+        const v = await p.evaluate(async () =>
+          (
+            await window.axe.run(document, {
+              runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
+            })
+          ).violations.map((r) => [
+            r.id,
+            r.nodes.length,
+            r.nodes.slice(0, 2).map((n) => [n.target, n.failureSummary.slice(0, 165)]),
+          ]),
+        )
+        if (v.length) {
+          console.log(name, page, JSON.stringify(v))
+          errors.push('Accesibilidad ' + page)
+        }
+      }
+      if (await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1))
+        errors.push('Ancho ' + page)
+      if (process.env.SHOTS)
+        await p.screenshot({ path: process.env.SHOTS + '/' + name + page.split('/')[0] + '.png' })
+    }
+    assert.deepEqual(errors, [])
+  } finally {
+    await b.close()
+    if (home) rmSync(home, { recursive: true, force: true })
+  }
+}
+for (const profile of profiles)
+  if (!process.argv[2] || profile[2] === process.argv[2]) {
+    try {
+      await check(profile)
+    } catch (e) {
+      console.error(profile[2], e.message.slice(0, 750))
+      process.exitCode = 1
+    }
+  }
