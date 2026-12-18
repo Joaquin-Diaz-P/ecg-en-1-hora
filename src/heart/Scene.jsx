@@ -231,7 +231,7 @@ export default function Scene({ controlsRef, probes, cut, fail, ...props }) {
   return (
     <Canvas
       frameloop="demand"
-      dpr={[1, 2.5]}
+      dpr={[controlsRef ? 2 : 1, 2.5]}
       camera={{ fov: 26, position: [0, 0, 4.65] }}
       gl={{ alpha: true, antialias: true }}
     >

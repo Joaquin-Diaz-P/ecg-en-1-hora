@@ -54,6 +54,16 @@ async function check([engine, options, name]) {
       })
     })
     const btn = (name) => p.getByRole('button', { name, exact: true }).first().click()
+    const checkViewer = async (selector) => {
+      const canvas = p.locator(selector + ' .ready canvas').first()
+      await canvas.waitFor()
+      const { height, pixels } = await canvas.evaluate((el) => ({
+        height: el.clientHeight,
+        pixels: el.height,
+      }))
+      assert(height >= 300, selector + ' demasiado pequeño')
+      assert(pixels >= 2 * height - 2, selector + ' con resolución insuficiente')
+    }
     const ready = async () => p.waitForSelector('.heart-render.ready,.heart-render.failed')
     await p.goto(base)
     await ready()
@@ -83,7 +93,7 @@ async function check([engine, options, name]) {
         await p.locator('.lesson-steps button').last().click()
         assert.equal(await p.locator('main a[href="#corazon/derivaciones"]').count(), 1)
         assert.equal(await p.locator('.locations .zoom').count(), 0)
-        if (gl) await p.waitForSelector('.atlas-heart .heart-render.ready')
+        if (gl) await checkViewer('.atlas-heart')
         for (const wall of [
           'Anterior',
           'Inferior',
@@ -127,6 +137,7 @@ async function check([engine, options, name]) {
         assert.match(await p.locator('.facts').innerText(), /75/)
       }
       if (page === 'arritmias' && gl) {
+        await checkViewer('.rhythm-3d')
         await btn('Cerrar corazón')
         await btn('Abrir corazón')
         const arrows = p.getByRole('button', { name: 'Etiquetas', exact: true })

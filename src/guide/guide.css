@@ -1402,7 +1402,7 @@
 .rhythm-3d {
   position: relative;
   aspect-ratio: 3/4;
-  max-height: 580px;
+  max-height: 720px;
   margin: 0 auto;
 }
 .rhythm-3d .drag-tip {
@@ -1757,7 +1757,7 @@
 }
 .rhythm-3d .heart-render > div {
   width: 100% !important;
-  height: 91% !important;
+  height: calc(100% - 26px) !important;
   inset: 0;
 }
 .rhythm-3d .drag-tip {
@@ -1792,7 +1792,7 @@
   gap: 10px;
 }
 .rhythm-player:not(.player-large) .rhythm-3d {
-  height: clamp(248px, 35dvh, 380px);
+  height: clamp(340px, 49dvh, 510px);
   aspect-ratio: auto;
 }
 .rhythm-player:not(.player-large) .rhythm-side .now {
@@ -1824,7 +1824,7 @@ body:has(.player-large) {
   overflow: hidden;
 }
 .player-large .rhythm-3d {
-  height: clamp(310px, 48dvh, 620px);
+  height: clamp(400px, 62dvh, 720px);
   aspect-ratio: auto;
 }
 .player-large .rhythm-strip {
@@ -2008,9 +2008,6 @@ body:has(.player-large) {
   .rhythm-player:not(.player-large) .rhythm-side .now {
     min-height: 67px;
     margin-top: 9px;
-  }
-  .rhythm-player:not(.player-large) .rhythm-3d {
-    height: clamp(230px, 32dvh, 365px);
   }
   .rhythm-player:not(.player-large) .rhythm-legend {
     gap: 9px;
@@ -2215,22 +2212,32 @@ body:has(.player-large) {
   margin: 14px 0 22px;
   container-type: inline-size;
 }
-.territories .choices button {
-  flex: 1;
+@media (min-width: 981px) {
+  .ischemia-work:has(.locations) {
+    grid-template-columns: minmax(0, 1fr) 285px;
+  }
 }
 .atlas-row {
   display: grid;
-  grid-template-columns: 1.35fr 1fr;
+  grid-template-columns: minmax(0, 1.65fr) minmax(190px, 1fr);
   gap: 15px;
   align-items: center;
   margin-block: 12px;
 }
 .atlas-heart {
   position: relative;
-  height: clamp(285px, 53cqw, 370px);
+  height: clamp(350px, 64cqw, 505px);
   border-radius: 15px;
   background: radial-gradient(#ffe0e7, #fff6f8);
   overflow: hidden;
+}
+.atlas-heart .heart-render > div {
+  inset: 6px 0 auto;
+  width: 100% !important;
+  height: calc(100% - 36px) !important;
+}
+.wall-key:only-child {
+  grid-column: 1 / -1;
 }
 .atlas-heart .icon-btn {
   position: absolute;
@@ -2280,6 +2287,9 @@ body:has(.player-large) {
   border-radius: 8px;
 }
 @container (max-width:475px) {
+  .atlas-heart {
+    height: clamp(300px, 115cqw, 425px);
+  }
   .atlas-row {
     display: block;
   }
@@ -2393,7 +2403,7 @@ body:has(.player-large) {
     gap: 10px;
   }
   .rhythm-player:not(.player-large) .rhythm-3d {
-    height: clamp(202px, 31dvh, 302px);
+    height: min(105vw, clamp(340px, 45dvh, 430px));
   }
   .rhythm-player .facts span {
     font-size: 12px;
@@ -2488,7 +2498,16 @@ body:has(.player-large) {
   min-height: 42px;
 }
 .territories .choices {
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@container (min-width: 620px) {
+  .territories .choices {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .territories .wall-leads:has(> :nth-child(8)) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 @media (max-width: 950px) {
   .head-row nav {
