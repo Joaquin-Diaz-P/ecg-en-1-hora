@@ -1,5 +1,5 @@
-// Recorrido de la portada. El avance es 0 arriba de la página y 1 cuando el corazón, que
-// estaba fijo, se suelta y sigue con ella. En ese tramo da una vuelta completa.
+// Recorrido de la portada. El avance es 0 arriba de la página y 1 cuando ya se ven todas las
+// dudas. En ese tramo el corazón, que está fijo, da una vuelta completa.
 const limit = (x) => Math.min(1, Math.max(0, x))
 export const ease = (x) => limit(x) ** 2 * (3 - 2 * limit(x))
 

@@ -32,7 +32,7 @@ import Frequency from './frequency/Frequency'
 import HeartLab from './heart/HeartLab'
 import Hero from './heart/Hero'
 import TopicArt from './TopicArt'
-import SosStrip from './SosStrip'
+import { showDoubts } from './showDoubts'
 import Profile from './Profile'
 import focusNext from './focusNext'
 
@@ -169,10 +169,9 @@ function Header({ page }) {
 }
 
 function Home() {
-  const help = useRef(null)
   return (
     <>
-      <Hero>
+      <Hero doubts={doubts}>
         <div className="intro">
           <p className="kicker">
             <LifeBuoy size={17} /> Ayuda para leer un ECG
@@ -191,40 +190,13 @@ function Home() {
               Empezar
               <ArrowRight size={19} />
             </a>
-            <button
-              className="outline"
-              onClick={() => {
-                const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-                help.current.scrollIntoView({ behavior: calm ? 'auto' : 'smooth' })
-                help.current.focus({ preventScroll: true })
-              }}
-            >
+            <button className="outline" onClick={showDoubts}>
               <LifeBuoy size={19} />
               Tengo una duda
             </button>
           </div>
         </div>
       </Hero>
-      <section className="wrap doubts" aria-labelledby="dudas">
-        <div className="doubts-head">
-          <div>
-            <h2 id="dudas" ref={help} tabIndex="-1">
-              ¿Con qué necesitas ayuda?
-            </h2>
-            <p>Elige la duda y llega directo a la explicación.</p>
-          </div>
-          <SosStrip />
-        </div>
-        <div className="doubts-grid">
-          {doubts.map(([id, title, text]) => (
-            <a key={id} href={'#' + id}>
-              <h3>{title}</h3>
-              <p>{text}</p>
-              <ArrowRight size={18} />
-            </a>
-          ))}
-        </div>
-      </section>
       <section className="wrap topics">
         <div className="between">
           <h2>Ruta de aprendizaje</h2>

@@ -15,6 +15,8 @@ const profiles = [
   [firefox, { viewport: { width: 1280, height: 800 } }, 'Firefox'],
   [chromium, { viewport: { width: 360, height: 760 } }, 'sin WebGL'],
 ]
+const addAxe = (p) =>
+  p.addScriptTag({ content: readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8') })
 async function checkAxe(p, name, page, errors) {
   const v = await p.evaluate(async () =>
     (
@@ -85,8 +87,7 @@ async function checkProfile(p, name, axe, errors) {
   await card.waitFor()
   assert(await card.getByLabel('7.º', { exact: true }).isChecked())
   await card.getByRole('button', { name: 'Guardar' }).click()
-  if (axe)
-    await p.addScriptTag({ content: readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8') })
+  if (axe) await addAxe(p)
 }
 // Espera a que la portada quede quieta. El giro tiene inercia: tarda cerca de un segundo, o
 // 16 cuadros si el equipo es lento.
@@ -114,14 +115,14 @@ async function checkTour(p, errors) {
     await p.route('**/giro-*.webp', (route) => route.fulfill({ body: '' }))
   const canvas = p.locator('.hero-model canvas')
   // Solo el corazón: el trazado que lo cruza se suaviza distinto según de dónde venga.
-  const style = '.hero-ecg { visibility: hidden }'
+  const style = '.hero-ecg, .doubts { visibility: hidden }'
   const look = async () => p.screenshot({ clip: await canvas.boundingBox(), style })
   await p.getByRole('button', { name: 'Pausar latido' }).click()
   await p.mouse.move(0, 0)
   const [stop, end] = await p.evaluate(() => {
-    const box = document.querySelector('.hero-heart')
-    const { bottom } = document.querySelector('.hero').getBoundingClientRect()
-    return [bottom - box.offsetHeight - parseFloat(getComputedStyle(box).top), bottom]
+    const bar = parseFloat(getComputedStyle(document.querySelector('.hero-heart')).top)
+    const mark = document.querySelector('.tour-stop').getBoundingClientRect()
+    return [mark.top - bar, document.querySelector('.hero').getBoundingClientRect().bottom]
   })
   const at = async (progress) => {
     await scroll(p, progress * stop)
@@ -134,6 +135,8 @@ async function checkTour(p, errors) {
   assert(!side.view.equals(back.view), 'El corazón debe girar al bajar')
   const again = await at(0.75)
   assert(side.view.equals(again.view), 'Al subir, el giro se deshace')
+  const doubts = await p.locator('.doubt.seen').count()
+  assert(doubts > 0 && doubts < 8, 'Las dudas deben aparecer de a poco')
   const { x, y, width, height } = await canvas.boundingBox()
   await p.mouse.move(x + width / 2, y + height / 2)
   await p.mouse.down()
@@ -146,6 +149,34 @@ async function checkTour(p, errors) {
   assert((await p.locator('.hero-heart').boundingBox()).y < 0, 'La página debe seguir después')
   if (await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1))
     errors.push('Ancho del recorrido')
+}
+// El botón de la portada y el teclado llevan directo a las ocho dudas, sin recorrer la vuelta.
+async function checkDoubts(p, name, axe, errors) {
+  const seen = (count) =>
+    p.waitForFunction((n) => document.querySelectorAll('.doubt.seen').length === n, count)
+  if (axe) await addAxe(p)
+  await scroll(p, 0)
+  await seen(0)
+  if (axe) await checkAxe(p, name, 'portada', errors)
+  await p.getByRole('button', { name: 'Tengo una duda' }).click()
+  await seen(8)
+  assert.equal(await p.evaluate(() => document.activeElement.id), 'dudas')
+  // Al terminar de bajar, las ocho quedan a la vista y se pueden tocar.
+  await p.waitForFunction(() =>
+    [...document.querySelectorAll('.doubt')].every((doubt) => {
+      const { left, top, width, height } = doubt.getBoundingClientRect()
+      return doubt.contains(document.elementFromPoint(left + width / 2, top + height / 2))
+    }),
+  )
+  await rest(p)
+  if (axe) await checkAxe(p, name, 'dudas', errors)
+  if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + '/' + name + 'dudas.png' })
+  await scroll(p, 0)
+  await seen(0)
+  await p.locator('.doubt').last().focus()
+  await seen(8)
+  await p.locator('.doubt').nth(2).click()
+  assert.equal(await p.evaluate(() => window.location.hash), '#frecuencia')
 }
 async function check([engine, options, name]) {
   const fallback = name === 'sin WebGL'
@@ -212,8 +243,7 @@ async function check([engine, options, name]) {
     if (name === 'Chromium') assert(gl)
     assert.equal(await p.locator('.tour').count(), 0, 'Con movimiento reducido no hay recorrido')
     const axe = process.env.AXE === '1'
-    if (axe)
-      await p.addScriptTag({ content: readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8') })
+    if (axe) await addAxe(p)
     await checkProfile(p, name, axe, errors)
     for (const page of [
       'inicio',
@@ -335,6 +365,7 @@ async function check([engine, options, name]) {
     // En las pruebas Chromium no usa la tarjeta gráfica: la vuelta debe ir en fotos.
     if (engine === chromium) await tour.waitForSelector('.photos canvas')
     await checkTour(tour, errors)
+    await checkDoubts(tour, name, axe, errors)
     assert.deepEqual(errors, [])
   } finally {
     await b.close()

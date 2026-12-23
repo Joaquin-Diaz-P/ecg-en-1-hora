@@ -1,6 +1,8 @@
 /* Portada con recorrido: el escenario queda fijo bajo la cabecera y el texto pasa por delante.
-   Hero.jsx escribe --out, cuánto ha salido el texto, e --intro, su alto. El corazón va desde
-   --x, --y hasta el centro. --from es su tamaño al empezar y --lap lo que se baja por vuelta. */
+   El corazón va desde --x, --y hasta el centro y --from es su tamaño al empezar. Hero.jsx mide
+   el texto en --intro y escribe cuánto ha salido en --out. Lo que se baja en una vuelta es ese
+   alto más --rise, --asks y --hold: el corazón sube, aparecen las dudas y todo queda quieto un
+   momento antes de seguir. */
 @media screen {
   .tour {
     --bar: calc(var(--head) + 1px);
@@ -9,35 +11,47 @@
     --x: calc(min(1200px, 100vw - 2 * var(--gutter)) / 4);
     --y: 0px;
     --from: 0.86;
-    --lap: max(1200px, 130svh);
     --halo: 106vw;
+    --rise: 0px;
+    --asks: 700px;
+    --hold: 0px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
     overflow: visible;
+    border: 0;
     background: none;
   }
   .tour::before {
     content: none;
   }
   .tour .hero-row {
+    grid-area: 1 / 1;
     grid-template-columns:
       minmax(var(--gutter), 1fr) repeat(2, minmax(0, 600px))
       minmax(var(--gutter), 1fr);
-    grid-template-rows: minmax(calc(100lvh - var(--bar) + var(--lap)), auto);
+    grid-template-rows: calc(
+      100lvh - var(--bar) + var(--intro, 450px) + var(--rise) + var(--asks) + var(--hold)
+    );
     align-items: start;
     width: auto;
     min-height: 0;
+    margin: 0;
   }
   .tour .intro {
     grid-area: 1 / 2;
   }
   .tour .hero-heart {
     --left: calc(1 - var(--out, 0));
-    --size: calc(1 - (1 - var(--from)) * var(--left));
-    --move: calc(var(--x) * var(--left)), calc(var(--y) * var(--left));
+    --size: calc(1 - (1 - var(--from)) * var(--left) - (1 - var(--to, 1)) * var(--up, 0));
+    --move:
+      calc(var(--x) * var(--left)),
+      calc(var(--y) * var(--left) + (var(--space, 0px) - var(--view)) / 2 * var(--up, 0));
     grid-area: 1 / 1 / 2 / -1;
     position: sticky;
     top: var(--bar);
     height: calc(100lvh - var(--bar));
     overflow: hidden;
+    border-bottom: 1px solid #f2e4e7;
     background: #fffcfb;
   }
   .tour .hero-model {
@@ -46,8 +60,8 @@
     height: var(--full);
     transform: translate(-50%) translate(var(--move)) scale(var(--size));
   }
-  /* El resplandor acompaña al corazón en su propia capa, sin volver a pintarse. Sobra por arriba
-     y por abajo para que su borde no se vea al moverse. */
+  /* El resplandor acompaña al corazón en su propia capa, sin volver a pintarse. Sobra por
+     arriba y por abajo para que su borde no se vea al moverse. */
   .tour .hero-heart::before {
     content: '';
     position: absolute;
@@ -129,15 +143,12 @@
     .tour {
       --full: min(var(--view) * 0.94, 138vw, 640px);
       --x: 0px;
+      --y: calc(var(--intro, 330px) + (var(--from) * var(--full) - var(--view)) / 2);
       --from: 0.6;
-      --lap: 1000px;
       --halo: 200vw;
     }
     .tour .hero-row {
       grid-template-columns: var(--gutter) minmax(0, 1fr) var(--gutter);
-    }
-    .tour .hero-heart {
-      --y: calc(var(--intro, 330px) + (var(--from) * var(--full) - var(--view)) / 2);
     }
     .hero-paper::before {
       mask-image: linear-gradient(transparent 30%, black);
@@ -146,11 +157,174 @@
       mask-image: linear-gradient(black, transparent 70%);
     }
     .tour .heart-rate {
-      translate: calc(62px * var(--left)) calc(-46px * var(--left));
+      translate:
+        calc(62px * var(--left) + 100px * var(--up, 0))
+        calc(-46px * var(--left) - 60px * var(--up, 0));
     }
   }
-  /* Sin tarjeta gráfica el corazón va en fotos y el decorado se queda quieto. Lo que se mueve va
-     en su propia capa y el resto no se vuelve a pintar en cada cuadro. */
+
+  /* Las dudas. Donde no caben junto al corazón van después de la vuelta, como una sección más.
+     Hero.jsx quita .around si la letra es demasiado grande para ese espacio. */
+  .tour .doubts {
+    grid-area: 2 / 1;
+  }
+  /* Hasta aquí dura la vuelta. El botón de la portada baja un poco más, para que esté completa. */
+  .tour-stop {
+    grid-area: 1 / 1;
+    align-self: end;
+    margin-bottom: calc(100lvh - var(--bar) + var(--hold));
+    scroll-margin-top: -12px;
+  }
+  @media (min-width: 73em) and (min-height: 31.25em),
+    (min-width: 60.0625em) and (min-height: 40em),
+    (min-width: 46.3125em) and (max-width: 60em) and (min-height: 49em),
+    (min-width: 19em) and (max-width: 46.25em) and (min-height: 33em) {
+    .around .doubts {
+      grid-area: 1 / 1;
+      position: sticky;
+      top: var(--bar);
+      height: calc(100lvh - var(--bar));
+      padding-block: 0 calc(100lvh - 100svh);
+      pointer-events: none;
+    }
+    .around .doubt {
+      border-color: #f7e5ea;
+      background: white;
+      box-shadow: 0 8px 22px #651c3012;
+    }
+    .around .doubt.seen {
+      pointer-events: auto;
+    }
+    /* Cada pieza sale desde el lado del corazón. */
+    .around :is(.doubts-head > *, .doubt) {
+      transition:
+        opacity 0.4s,
+        transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1),
+        background 0.18s;
+    }
+    .around :is(.doubts-head:not(.seen) > *, .doubt:not(.seen)) {
+      opacity: 0;
+      transform: translate(var(--away));
+    }
+  }
+  /* Con ancho de sobra, a los dos lados del corazón. */
+  @media (min-width: 73em) and (min-height: 31.25em),
+    (min-width: 60.0625em) and (min-height: 40em) {
+    .around {
+      --asks: 840px;
+      --hold: 240px;
+      --col: clamp(232px, 24vw, 290px);
+    }
+    .around .doubts {
+      --away: 28px;
+      display: grid;
+      grid-template-columns: var(--col) minmax(0, 1fr) var(--col);
+      align-content: center;
+      row-gap: 12px;
+    }
+    .around :is(.doubts-head, .doubts-grid) {
+      display: contents;
+    }
+    .around .doubts-head > div {
+      width: max-content;
+      max-width: calc(2 * var(--x) - 0.28 * var(--full));
+      margin-bottom: 4px;
+    }
+    .around .doubts-head p {
+      text-wrap: balance;
+    }
+    .around .doubt:nth-child(odd) {
+      grid-column: 1;
+    }
+    .around :is(.sos-strip, .doubt:nth-child(even)) {
+      --away: -28px;
+      grid-column: 3;
+    }
+    .around .sos-strip {
+      width: 100%;
+    }
+    /* Entre el corazón y las dudas caben un complejo del trazado, a cada lado, y la pastilla. */
+    .around {
+      --free: calc(2 * var(--x) - var(--col));
+    }
+    .around .hero-ecg {
+      width: calc(1.6 * (0.264 * var(--full) + var(--free)));
+    }
+    .around .heart-rate {
+      translate: calc(min(0px, var(--free) - 16px - 0.44 * var(--full)) * var(--out, 0)) 0;
+    }
+  }
+  @media (min-width: 73em) and (min-height: 31.25em) and (max-height: 43em),
+    (min-width: 60.0625em) and (max-width: 73em) and (min-height: 40em) and (max-height: 52em) {
+    .around .doubts {
+      row-gap: 9px;
+    }
+    .around .doubts-head h2 {
+      font-size: 1.375rem;
+    }
+    .around .doubts-head p {
+      margin-top: 2px;
+      font-size: 0.9375rem;
+    }
+    .around .doubt {
+      gap: 3px 10px;
+      padding: 10px 14px;
+    }
+    .around .doubt h3 {
+      font-size: 1rem;
+    }
+    .around .doubt p {
+      font-size: 0.8125rem;
+      line-height: 1.4;
+    }
+  }
+  /* En pantallas verticales el corazón sube y las dudas quedan debajo. */
+  @media (min-width: 46.3125em) and (max-width: 60em) and (min-height: 49em),
+    (min-width: 19em) and (max-width: 46.25em) and (min-height: 33em) {
+    .around {
+      --rise: 240px;
+      --asks: 720px;
+      --hold: 200px;
+    }
+    .around .doubts {
+      --away: 0, -14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      padding-bottom: calc(100lvh - 100svh + 18px);
+    }
+  }
+  /* En el teléfono caben las ocho si solo llevan la pregunta. */
+  @media (min-width: 19em) and (max-width: 46.25em) and (min-height: 33em) {
+    .around .doubts :is(.sos-strip, .doubt p, .doubt svg) {
+      display: none;
+    }
+    .around .doubts-head {
+      text-align: center;
+    }
+    .around .doubts-head p {
+      margin-top: 2px;
+      font-size: 0.875rem;
+    }
+    .around .doubts-grid {
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .around .doubt {
+      grid-template-columns: 1fr;
+      align-content: center;
+      min-height: 56px;
+      padding: 8px 12px;
+      border-radius: 14px;
+    }
+    .around .doubt h3 {
+      font-size: 0.9375rem;
+    }
+  }
+
+  /* Sin tarjeta gráfica el corazón va en fotos y el decorado se queda quieto. Lo que se mueve
+     va en su propia capa y el resto no se vuelve a pintar en cada cuadro. */
   .photos .heart-canvas {
     filter: none;
   }
