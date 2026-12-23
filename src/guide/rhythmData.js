@@ -8,6 +8,7 @@ export const arrhythmiaGroups = [
         name: 'Taquicardia sinusal',
         type: 'REGULAR',
         stripImage: 'arrhythmias/Y8dryEY.jpg',
+        stripSize: [1200, 614],
         desc: 'Corresponde a un automatismo aumentado del nodo sinusal, donde la pendiente de despolarización es más marcada, alcanzando el umbral más rápido y disparando más frecuentemente. Esto está favorecido por la activación del sistema simpático.',
       },
       {
@@ -15,6 +16,7 @@ export const arrhythmiaGroups = [
         name: 'Taquicardia auricular focal',
         type: 'REGULAR',
         stripImage: 'arrhythmias/o3yCUbN.jpg',
+        stripSize: [1200, 537],
         desc: 'Un foco ubicado en alguna parte de la aurícula, fuera del nodo sinusal, sobrepasa la frecuencia de descarga del nodo sinusal y pasa a comandar el ritmo cardíaco. La P es distinta a la sinusal. El mecanismo puede ser automatismo anormal, actividad gatillada o microreentrada.',
       },
       {
@@ -22,6 +24,7 @@ export const arrhythmiaGroups = [
         name: 'Taquicardia auricular multifocal',
         type: 'IRREGULAR',
         stripImage: 'arrhythmias/HHXcAxb.jpg',
+        stripSize: [1600, 809],
         desc: 'Es una alteración en la formación del impulso donde existen varios focos auriculares que gatillan en tiempos separados. Se ven al menos 3 morfologías distintas de P, con PP y PR variables. El ritmo es irregular porque la propia activación auricular es irregular. El nodo AV solo modula cuántos estímulos llegan al ventrículo.',
       },
       {
@@ -29,13 +32,15 @@ export const arrhythmiaGroups = [
         name: 'Flutter auricular',
         type: 'REGULAR',
         stripImage: 'arrhythmias/GduJKen.jpg',
-        desc: 'Es un mecanismo de reentrada o macroreentrada que ocurre con mayor frecuencia en la aurícula derecha. Genera un circuito con una frecuencia auricular de ≈ 300 lpm. El nodo AV tiene el rol de bloquear la conducción de estos estímulos, frecuentemente dejando pasar 1 de cada 2 (2:1) o 1 de cada 4 (4:1). Si la conducción cambia, el RR se vuelve irregular.',
+        stripSize: [1200, 599],
+        desc: 'Es un mecanismo de reentrada o macroreentrada que ocurre con mayor frecuencia en la aurícula derecha. Genera un circuito con una frecuencia auricular de ≈\u00a0300\u00a0lpm. El nodo AV tiene el rol de bloquear la conducción de estos estímulos, frecuentemente dejando pasar 1 de cada 2 (2:1) o 1 de cada 4 (4:1). Si la conducción cambia, el RR se vuelve irregular.',
       },
       {
         id: 'fibrilacion-auricular',
         name: 'Fibrilación auricular',
         type: 'IRREGULAR',
         stripImage: 'arrhythmias/pWkeo85.jpg',
+        stripSize: [1200, 612],
         desc: 'Se asocia a una remodelación eléctrica y estructural de la aurícula (fibrosis y dilatación), que puede ser causa y también consecuencia de la FA. No siempre hay dilatación demostrada. Aunque el mecanismo no está claro, se postula que es causado por múltiples microreentradas o focos cerca de las venas pulmonares, resultando en un ritmo desordenado e irregularmente irregular. La respuesta ventricular puede ser lenta, normal o rápida según cuánto conduzca el nodo AV.',
       },
       {
@@ -43,6 +48,7 @@ export const arrhythmiaGroups = [
         name: 'Taquicardia por reentrada del nodo AV',
         type: 'REGULAR',
         stripImage: 'arrhythmias/i0oTpm4.jpg',
+        stripSize: [1400, 777],
         desc: 'Es un mecanismo de reentrada funcional que ocurre dentro del nodo AV. Se requiere la existencia de dos vías nodales: una rápida, con período refractario largo, y una lenta, con período refractario corto. Un extrasístole encuentra la vía rápida aún refractaria y desciende por la vía lenta, luego sube por la vía rápida ya recuperada, estableciendo un circuito reverberante.',
       },
       {
@@ -50,6 +56,7 @@ export const arrhythmiaGroups = [
         name: 'Taquicardia por reentrada AV ortodrómica',
         type: 'REGULAR',
         stripImage: 'arrhythmias/zpIDibB.jpg',
+        stripSize: [1200, 827],
         desc: 'Es un mecanismo de reentrada que involucra el nodo AV y un haz paraespecífico o vía accesoria (como en el Síndrome de Wolff-Parkinson-White). El estímulo baja por la vía normal (nodo AV) y sube por el haz paraespecífico. La despolarización ventricular se realiza por el haz de His, resultando en un QRS angosto (salvo aberrancia o bloqueo de rama). La vía puede ser oculta: solo conduce hacia arriba y en ritmo sinusal no se ve preexcitación.',
       },
       {
@@ -57,6 +64,7 @@ export const arrhythmiaGroups = [
         name: 'Taquicardia por reentrada AV antidrómica',
         type: 'REGULAR',
         stripImage: 'arrhythmias/TcA8D73.jpg',
+        stripSize: [1200, 639],
         desc: 'Es un mecanismo de reentrada que involucra la vía accesoria. El impulso baja por el haz paraespecífico (vía muscular) y sube por el nodo AV. Debido a que el impulso baja por vía muscular, el QRS es ancho y puede confundirse con una TV. Ojo: el ancho del QRS por sí solo no identifica el circuito.',
       },
       {
@@ -64,6 +72,7 @@ export const arrhythmiaGroups = [
         name: 'Taquicardia preexcitada (FA + WPW)',
         type: 'IRREGULAR',
         stripImage: 'arrhythmias/dtqeNsA.jpg',
+        stripSize: [590, 321],
         desc: 'Ocurre cuando un paciente con WPW desarrolla fibrilación auricular. El origen es auricular, pero los impulsos desordenados de la FA se conducen al ventrículo rápidamente a través de la vía accesoria, que no tiene la latencia del nodo AV. Resulta en una taquicardia muy rápida e irregular, con QRS ancho y de forma variable latido a latido.',
       },
     ],
@@ -77,13 +86,15 @@ export const arrhythmiaGroups = [
         name: 'Bradicardia sinusal',
         type: 'REGULAR',
         stripImage: 'arrhythmias/Xg1UGSJ.jpg',
-        desc: 'Consiste en la disminución de la frecuencia de descarga del nódulo sinusal (< 60 lpm). Esto se produce porque la pendiente de despolarización se hace más plana, disminuyendo el automatismo. Puede deberse a la activación vagal o a una enfermedad intrínseca del sistema excitoconductor.',
+        stripSize: [1024, 403],
+        desc: 'Consiste en la disminución de la frecuencia de descarga del nódulo sinusal (<\u00a060\u00a0lpm). Esto se produce porque la pendiente de despolarización se hace más plana, disminuyendo el automatismo. Puede deberse a la activación vagal o a una enfermedad intrínseca del sistema excitoconductor.',
       },
       {
         id: 'paro-sinusal',
         name: 'Paro sinusal / Pausa sinusal',
         type: 'IRREGULAR',
         stripImage: 'arrhythmias/IgSjzEy.jpg',
+        stripSize: [1024, 492],
         desc: 'Es una disfunción del nodo sinusal. El nodo deja de descargar de forma repentina por un intervalo prolongado: durante la pausa faltan las ondas P esperadas, y el estímulo del nodo sinusal reaparece tardíamente. Puede aparecer un escape de la unión o ventricular que tome el comando. En este ejemplo no aparece, pero eso por sí solo no demuestra que el nodo AV esté enfermo.',
       },
       {
@@ -91,6 +102,7 @@ export const arrhythmiaGroups = [
         name: 'Bloqueo sinoauricular',
         type: 'IRREGULAR',
         stripImage: 'arrhythmias/FTlkNGy.jpg',
+        stripSize: [1200, 543],
         desc: 'Es un trastorno de la conducción del sistema excitoconductor. Implica una alteración en la salida del impulso desde el nodo sinusal hacia las aurículas, lo que impide la despolarización auricular y ventricular, manifestándose como un intervalo largo sin actividad. En este ejemplo (2° grado tipo II) la pausa dura justo dos PP, porque el nodo siguió descargando a su ritmo.',
       },
       {
@@ -98,13 +110,15 @@ export const arrhythmiaGroups = [
         name: 'Bloqueo AV de 1er grado',
         type: 'REGULAR',
         stripImage: 'arrhythmias/miWlsHG.jpg',
-        desc: 'Es un trastorno de la conducción que consiste en la prolongación temporal del intervalo PR a más de 0,20 segundos. Cada onda P es seguida por un complejo QRS, y el PR se mantiene constante.',
+        stripSize: [900, 225],
+        desc: 'Es un trastorno de la conducción que consiste en la prolongación temporal del intervalo PR a más de 0,20\u00a0segundos. Cada onda P es seguida por un complejo QRS, y el PR se mantiene constante.',
       },
       {
         id: 'bloqueo-av-2-mobitz-i',
         name: 'Bloqueo AV de 2º grado - Mobitz I',
         type: 'IRREGULAR',
         stripImage: 'arrhythmias/Sdvjj07.jpg',
+        stripSize: [1000, 256],
         desc: 'Es un trastorno de la conducción, generalmente suprahisiano o del nodo AV, donde el intervalo PR se prolonga paulatinamente hasta que una onda P no es conducida. La no conducción de la onda P genera la irregularidad del ritmo.',
       },
       {
@@ -112,6 +126,7 @@ export const arrhythmiaGroups = [
         name: 'Bloqueo AV de 2º grado - Mobitz II',
         type: 'IRREGULAR',
         stripImage: 'arrhythmias/itgsFGR.jpg',
+        stripSize: [1003, 256],
         desc: 'Es un trastorno de la conducción más severo que habitualmente se produce desde el haz de His hacia abajo. Con ritmo sinusal estable, el PR de las ondas P conducidas es constante (normal o prolongado), pero de repente, una onda P no conduce, generando pausas e irregularidad. El PR antes y después de la pausa es el mismo.',
       },
       {
@@ -119,6 +134,7 @@ export const arrhythmiaGroups = [
         name: 'Bloqueo AV de 3er grado',
         type: 'REGULAR',
         stripImage: 'arrhythmias/Y8yTK7X.jpg',
+        stripSize: [850, 214],
         desc: 'Es un bloqueo de conducción total que resulta en la disociación aurículo ventricular. Las aurículas y los ventrículos laten a sus propias frecuencias. El ritmo ventricular es comandado por un ritmo de escape.',
       },
     ],
@@ -132,13 +148,15 @@ export const arrhythmiaGroups = [
         name: 'Taquicardia ventricular monomórfica',
         type: 'REGULAR',
         stripImage: 'arrhythmias/B15Fvcx.jpg',
-        desc: 'Es una taquicardia de QRS ancho (≥ 0,12 s) originada bajo el haz de His: al menos 3 latidos ventriculares seguidos a más de 100 lpm. El mecanismo más frecuente es la reentrada, que se establece habitualmente alrededor de una cicatriz, por ejemplo post-infarto. Se caracteriza por complejos QRS idénticos y, a menudo, presenta disociación AV.',
+        stripSize: [1200, 700],
+        desc: 'Es una taquicardia de QRS ancho (≥\u00a00,12\u00a0s) originada bajo el haz de His: al menos 3 latidos ventriculares seguidos a más de 100\u00a0lpm. El mecanismo más frecuente es la reentrada, que se establece habitualmente alrededor de una cicatriz, por ejemplo post-infarto. Se caracteriza por complejos QRS idénticos y, a menudo, presenta disociación AV.',
       },
       {
         id: 'tv-polimorfica',
         name: 'Taquicardia ventricular polimórfica',
         type: 'IRREGULAR',
         stripImage: 'arrhythmias/a5tYWUY.jpg',
+        stripSize: [1024, 146],
         desc: 'Es una taquicardia de QRS ancho donde los complejos cambian de morfología y eje. Su mecanismo puede ser actividad disparada o gatillada por pospotenciales precoces. La Torsión de Puntas es la variante clásica asociada a la prolongación del intervalo QT.',
       },
       {
@@ -146,6 +164,7 @@ export const arrhythmiaGroups = [
         name: 'Fibrilación ventricular',
         type: 'IRREGULAR',
         stripImage: 'arrhythmias/3cqr5bF.jpg',
+        stripSize: [1048, 147],
         desc: 'Es una arritmia ventricular con actividad eléctrica totalmente desorganizada. Esto causa un trazado caótico, sin QRS distinguibles, que resulta en la pérdida del pulso. Lo clave es reconocerla. El mecanismo no es uno solo: se postulan múltiples ondas de reentrada y focos que la mantienen.',
       },
     ],
@@ -159,6 +178,7 @@ export const arrhythmiaGroups = [
         name: 'Bloqueo AV de 3er grado',
         type: 'REGULAR',
         stripImage: 'arrhythmias/Y8yTK7X.jpg',
+        stripSize: [850, 214],
         desc: 'Es un bloqueo de conducción total que resulta en la disociación aurículo ventricular. Las aurículas y los ventrículos laten a sus propias frecuencias. El ritmo ventricular es comandado por un ritmo de escape.',
       },
     ],

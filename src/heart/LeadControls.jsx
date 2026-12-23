@@ -16,7 +16,7 @@ export default function LeadControls({ visible, setVisible, controlsRef, onSelec
         [frontal, 'Frontales', 'frontal'],
         [chest, 'Precordiales', 'chest'],
       ].map(([names, label, mode]) => (
-        <div key={mode}>
+        <div key={mode} role="group" aria-label={label}>
           <button
             aria-pressed={names.every((name) => visible.includes(name))}
             onClick={() => toggleGroup(names, mode)}
@@ -27,6 +27,7 @@ export default function LeadControls({ visible, setVisible, controlsRef, onSelec
             <button
               key={name}
               data-lead={name}
+              data-active={(active === name && visible.includes(name)) || undefined}
               title={'Mostrar u ocultar ' + name}
               aria-pressed={visible.includes(name)}
               onClick={() =>

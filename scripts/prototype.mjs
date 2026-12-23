@@ -25,6 +25,6 @@ const bundle = js.replace(
   inline,
 )
 const licenses = readFileSync('public/font-licenses.txt', 'utf8')
-const html = `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ECG en 1 hora</title><link rel="icon" href="${inline('mark.svg')}"><style>${css}</style></head><body><template id="font-licenses">${licenses}</template><div id="root"></div><script type="module">${bundle.replace(/<\/script/gi, '<\\/script')}</script></body></html>`
+const html = `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SOS ECG</title><link rel="icon" href="${inline('mark.svg')}"><style>${css}</style></head><body><template id="font-licenses">${licenses}</template><div id="root"></div><script type="module">${bundle.replace(/<\/script/gi, '<\\/script')}</script></body></html>`
 mkdirSync('dist', { recursive: true })
 writeFileSync('dist/ECG.html', html)

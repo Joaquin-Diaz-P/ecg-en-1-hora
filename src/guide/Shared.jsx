@@ -13,7 +13,8 @@ export function Heading({ title, children, action }) {
   )
 }
 
-export function Grid({ size = 10 }) {
+// Papel milimetrado desde la altura indicada. Cubre de sobra: lo que sale del dibujo no se ve.
+export function Grid({ size = 10, top = 0 }) {
   const id = useId()
   const major = size * 5
   return (
@@ -32,17 +33,26 @@ export function Grid({ size = 10 }) {
           />
         </pattern>
       </defs>
-      <rect width="100%" height="100%" fill={'url(#' + id + 'big)'} />
+      <rect y={top} width="100%" height="200%" fill={'url(#' + id + 'big)'} />
     </>
   )
 }
 
-export function Zoom({ src, alt }) {
+// Con las medidas de la imagen se reserva su espacio antes de que cargue.
+export function Zoom({ src, alt, size: [width, height] }) {
   const ref = useRef(null)
+  const picture = (
+    <img loading="lazy" decoding="async" src={src} alt={alt} width={width} height={height} />
+  )
   return (
     <>
-      <button className="zoom" onClick={() => ref.current.showModal()} aria-label={'Ampliar ' + alt}>
-        <img loading="lazy" decoding="async" src={src} alt={alt} />
+      <button
+        className="zoom"
+        style={{ '--w': width, '--h': height }}
+        onClick={() => ref.current.showModal()}
+        aria-label={'Ampliar ' + alt}
+      >
+        {picture}
         <Maximize2 size={17} />
       </button>
       <dialog
@@ -59,20 +69,27 @@ export function Zoom({ src, alt }) {
             <X />
           </button>
         </div>
-        <div className="zoom-area">
-          <img loading="lazy" decoding="async" src={src} alt={alt} />
+        <div className="zoom-area" role="group" aria-label={alt} tabIndex={0}>
+          {picture}
         </div>
       </dialog>
     </>
   )
 }
 
-// La guía conserva la misma posición del selector al cambiar de lección.
-export function Steps({ label, items, active, onSelect, children, compact = false }) {
+// La guía conserva la misma posición del selector al cambiar de lección. Solo es una
+// navegación si cada paso es un enlace.
+export function Steps({ label, items, active, onSelect }) {
+  const links = !onSelect
+  const Box = links ? 'nav' : 'div'
   return (
-    <nav className="sheet reading-steps lesson-steps" aria-label={label}>
+    <Box
+      className="sheet reading-steps lesson-steps"
+      role={links ? undefined : 'group'}
+      aria-label={label}
+    >
       <p className="kicker">{label}</p>
-      <div className={compact ? 'short-steps' : ''}>
+      <div>
         {items.map(([name, href], i) => {
           const content = (
             <>
@@ -91,8 +108,7 @@ export function Steps({ label, items, active, onSelect, children, compact = fals
           )
         })}
       </div>
-      {children}
-    </nav>
+    </Box>
   )
 }
 export function AnalysisSteps({ active }) {

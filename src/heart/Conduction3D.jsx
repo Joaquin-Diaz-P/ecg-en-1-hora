@@ -18,7 +18,7 @@ import { drawing } from './cut'
 import { bindMotion } from './motion'
 import { cord, interior, surface, tissue } from './interior'
 import { conduction, elapsed } from './guidance'
-import { points } from '../rhythm/engine'
+import { heartState, points } from '../rhythm/engine'
 
 const sa = [103, 361, 10],
   av = [201, 423, 8],
@@ -345,14 +345,22 @@ export default function Conduction3D({
   outline,
   motion,
   sim,
-  time,
+  clock,
   electric,
   showNames,
-  rhythm,
   arrows,
 }) {
   const section = useMemo(() => createSection(outline, sim, motion), [outline, sim, motion])
-  useFrame(({ camera }) => section.update(time, electric, showNames, rhythm, camera, arrows))
+  useFrame(({ camera }) =>
+    section.update(
+      clock.now,
+      electric,
+      showNames,
+      sim && heartState(sim, clock.now),
+      camera,
+      arrows,
+    ),
+  )
   useEffect(
     () => () =>
       section.root.traverse((obj) => {

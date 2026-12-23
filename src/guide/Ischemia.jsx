@@ -1,6 +1,9 @@
 import { useState } from 'react'
 import { Box } from 'lucide-react'
 import { Heading, Grid, Zoom, Steps } from './Shared'
+import Slider from '../Slider'
+import useEntry from '../useEntry'
+import focusNext from '../focusNext'
 import Territories from './Territories'
 import { wave } from './waves'
 import { StCriteria } from './WaveNotes'
@@ -48,7 +51,7 @@ function Patterns({ index }) {
   const [, description, items] = examples[index]
   return (
     <>
-      <div className="sheet patterns">
+      <div className="sheet">
         <h2>{description}</h2>
         <div className="patterns-row">
           {items.map(([title, shape, text]) => {
@@ -58,7 +61,7 @@ function Patterns({ index }) {
               <article key={shape}>
                 <h3>{title}</h3>
                 {index === 2 && (
-                  <div className="choices compact necrosis">
+                  <div className="choices compact necrosis" role="group" aria-label={title}>
                     <button aria-pressed={qs} onClick={() => setQS(true)}>
                       QS · sin R
                     </button>
@@ -116,7 +119,11 @@ function Patterns({ index }) {
         {index === 1 && (
           <details className="fold">
             <summary>Anatomía de lesiones SCASEST y SCACEST · LITFL</summary>
-            <Zoom src="content-images/lesiones.png" alt="Anatomía de lesiones SCASEST y SCACEST" />
+            <Zoom
+              src="content-images/lesiones.png"
+              size={[881, 327]}
+              alt="Anatomía de lesiones SCASEST y SCACEST"
+            />
           </details>
         )}
       </div>
@@ -167,10 +174,9 @@ function Infarction() {
           ))}
         </div>
       </div>
-      <input
-        type="range"
-        min="0"
-        max="5"
+      <Slider
+        min={0}
+        max={5}
         value={i}
         aria-label="Etapa del infarto"
         aria-valuetext={steps[i][0]}
@@ -228,62 +234,77 @@ function Location() {
     <section className="sheet locations">
       <div className="between">
         <h2>Localización</h2>
-        <a href="#corazon/derivaciones" className="primary explore-leads">
+        <a href="#corazon/derivaciones" className="outline">
           <Box size={17} />
           Explorar derivaciones en 3D
         </a>
       </div>
       <Territories />
-      <h3>Derivaciones y pared representada</h3>
-      <div className="table-scroll">
-        <table>
-          <thead>
-            <tr>
-              <th>Derivaciones</th>
-              <th>Pared ventricular</th>
-            </tr>
-          </thead>
-          <tbody>
-            {[
-              ['V1, V2, V3', 'Anteroseptal'],
-              ['V2, V3, V4', 'Anterior'],
-              ['V1 a V6', 'Anterior extenso'],
-              ['V5, V6, DI y aVL', 'Lateral extenso'],
-              ['DI y aVL', 'Lateral alto'],
-              ['DII, DIII y aVF', 'Inferior'],
-              ['R V1–2 > 0,03 s con R/S > 1', 'Posterior'],
-              ['DI, DII y DIII', 'Apical'],
-            ].map(([leads, wall]) => (
-              <tr key={wall}>
-                <td>{leads}</td>
-                <td>{wall}</td>
+    </section>
+  )
+}
+function Walls() {
+  return (
+    <section className="sheet walls">
+      <div>
+        <h2>Derivaciones y pared representada</h2>
+        <div className="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Derivaciones</th>
+                <th>Pared ventricular</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {[
+                ['V1, V2, V3', 'Anteroseptal'],
+                ['V2, V3, V4', 'Anterior'],
+                ['V1 a V6', 'Anterior extenso'],
+                ['V5, V6, DI y aVL', 'Lateral extenso'],
+                ['DI y aVL', 'Lateral alto'],
+                ['DII, DIII y aVF', 'Inferior'],
+                ['R V1–2 >\u00a00,03\u00a0s con R/S\u00a0>\u00a01', 'Posterior'],
+                ['DI, DII y DIII', 'Apical'],
+              ].map(([leads, wall]) => (
+                <tr key={wall}>
+                  <td>{leads}</td>
+                  <td>{wall}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
-      <p className="caption">Tabla extraída de ECG++</p>
-      <ul className="caption table-notes">
-        <li>
-          <strong>OJO:</strong> la R dominante en V1-V2 sola es inespecífica. En infarto posterior
-          agudo buscar infra ST horizontal en V1-V3 con T positiva y confirmar con V7-V9.
-        </li>
-        <li>Para ventrículo derecho, usar V3R-V4R.</li>
-        <li>La pared apical (DI, DII y DIII) no aparece en las guías actuales: usar con cautela.</li>
-      </ul>
+      <div>
+        <p className="caption">Tabla extraída de ECG++</p>
+        <ul className="caption table-notes">
+          <li>
+            <strong>OJO:</strong> la R dominante en V1-V2 sola es inespecífica. En infarto posterior
+            agudo buscar infra ST horizontal en V1-V3 con T positiva y confirmar con V7-V9.
+          </li>
+          <li>Para ventrículo derecho, usar V3R-V4R.</li>
+          <li>La pared apical (DI, DII y DIII) no aparece en las guías actuales: usar con cautela.</li>
+        </ul>
+      </div>
     </section>
   )
 }
 const topics = [...examples.map(([name]) => [name]), ['Progresión del infarto'], ['Localización']]
 export default function Ischemia() {
-  const [index, set] = useState(0)
+  const [index, set] = useEntry('topic', 0)
+  // La lección siguiente se lee desde arriba: el foco pasa a su paso en el selector.
+  function next() {
+    set(index + 1)
+    focusNext('.lesson-steps [aria-pressed="true"]')
+  }
   return (
     <>
       <Heading title="Cardiopatía isquémica">
         En la práctica se interpretan patrones dinámicos de ST/T, derivaciones contiguas, cambios
         recíprocos y contexto clínico.
       </Heading>
-      <div className="study-split work ischemia-work">
+      <div className="study-split work">
         <Steps label="Cardiopatía isquémica" items={topics} active={index} onSelect={set} />
         {index < 3 ? <Patterns index={index} /> : index === 3 ? <Infarction /> : <Location />}
         <div className="sheet study-text">
@@ -300,12 +321,13 @@ export default function Ischemia() {
             }
           </p>
           {index !== 4 && (
-            <button className="text-link" onClick={() => set(index + 1)}>
-              Siguiente · {topics[index + 1][0]} →
+            <button className="text-link" onClick={next}>
+              Siguiente · {topics[index + 1][0]}&nbsp;→
             </button>
           )}
         </div>
       </div>
+      {index === 4 && <Walls />}
     </>
   )
 }

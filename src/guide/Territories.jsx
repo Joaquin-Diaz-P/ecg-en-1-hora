@@ -69,7 +69,7 @@ export default function Territories() {
   const [name, leads, artery, source] = views[index]
   return (
     <div className="territories">
-      <div className="choices">
+      <div className="choices" role="group" aria-label="Paredes">
         {views.map(([label], i) => (
           <button
             key={label}
@@ -120,7 +120,7 @@ export default function Territories() {
           </div>
           <p>Arteria del ejemplo</p>
           <a href={'https://litfl.com/' + source + '-ecg-library/'} target="_blank" rel="noreferrer">
-            {artery} ↗
+            {artery}&nbsp;↗
           </a>
         </div>
       </div>

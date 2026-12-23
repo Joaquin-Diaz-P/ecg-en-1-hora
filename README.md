@@ -1,6 +1,6 @@
-# ECG en 1 hora
+# SOS ECG
 
-Guía interactiva en español para aprender a leer un electrocardiograma. Incluye trazados SVG, un corazón 3D con corte animado, doce derivaciones y veinte fichas de arritmias.
+Guía interactiva en español para aprender a leer un electrocardiograma o resolver una duda puntual. Antes se llamaba «ECG en 1 hora»; el repositorio y la dirección conservan ese nombre. Incluye trazados SVG, un corazón 3D con corte animado, doce derivaciones y veinte fichas de arritmias.
 
 ## Desarrollo
 
@@ -17,7 +17,7 @@ Usar Node.js 22.12 o posterior y npm. Desde la raíz del repositorio, ejecutar `
 
 - `npm run build` limpia y vuelve a generar `dist` para la ruta `/ecg-en-1-hora/`. El contenido web incluye la configuración de Google Analytics de la página original. Si cambia el alojamiento, revisar la base en Vite, los metadatos en el HTML, robots y sitemap.
 - `npm run prototype` genera después una copia autónoma en `dist/ECG.html`. Se abre directamente en un navegador, sin servidor ni analítica. Mantener esta copia separada del paquete web para evitar duplicar los recursos.
-- El visor carga Three.js por separado y ajusta la resolución a la pantalla. Si WebGL falla, se mantienen disponibles los trazados y las alternativas gráficas. El navegador puede guardar localmente el progreso y la preferencia conjunta de etiquetas y flechas.
+- El visor carga Three.js por separado y ajusta la resolución a la pantalla. Si WebGL falla, se mantienen disponibles los trazados y las alternativas gráficas. El navegador guarda localmente la preferencia de etiquetas y flechas, el número de visitas y, si la persona responde, su curso y universidad. No hay cuentas ni progreso. Qué se mide y cómo leerlo está en la [guía de métricas](docs/cv-metrics.md).
 
 ## Revisión antes de publicar
 

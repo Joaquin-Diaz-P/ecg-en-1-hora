@@ -1,56 +1,50 @@
-import { Component, lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { Rotate3D } from 'lucide-react'
+import SceneBoundary from './SceneBoundary'
+// La prueba crea un contexto WebGL, así que se hace una vez y solo en páginas con modelo.
+let webgl
 function supports3D() {
-  const canvas = document.createElement('canvas')
-  const context = canvas.getContext('webgl2')
-  context?.getExtension('WEBGL_lose_context')?.loseContext()
-  return !!context
+  if (webgl === undefined) {
+    const context = document.createElement('canvas').getContext('webgl2')
+    webgl = !!context
+    context?.getExtension('WEBGL_lose_context')?.loseContext()
+  }
+  return webgl
 }
-const supported = supports3D()
-const Scene = lazy(() => import('./Scene'))
+const load = () => lazy(() => import('./Scene'))
+let Scene = load()
 
-class SceneBoundary extends Component {
-  state = { failed: false }
-  static getDerivedStateFromError() {
-    return { failed: true }
-  }
-  componentDidCatch() {
-    this.props.onFail()
-  }
-  render() {
-    return this.state.failed ? null : this.props.children
-  }
-}
-
-// poster reemplaza la imagen fija mientras carga o si no hay WebGL.
-export default function Heart({ onFail, poster, ...props }) {
-  const [status, setStatus] = useState(supported ? 'loading' : 'failed')
+// fallback reemplaza el modelo si no hay WebGL. Mientras carga se ve la imagen fija.
+export default function Heart({ onFail, fallback, ...props }) {
+  const [status, setStatus] = useState(() => (supports3D() ? 'loading' : 'failed'))
   const ready = useCallback(() => setStatus('ready'), [])
-  const fail = useCallback(() => {
-    setStatus('failed')
-    onFail?.()
-  }, [onFail])
+  const fail = useCallback(() => setStatus('failed'), [])
+  // Si se cortó la descarga, la próxima visita vuelve a pedirla.
+  const lost = useCallback(() => {
+    Scene = load()
+    fail()
+  }, [fail])
+  const failed = status === 'failed'
   useEffect(() => {
-    if (!supported) onFail?.()
-  }, [onFail])
+    if (failed) onFail?.()
+  }, [failed, onFail])
   return (
     <div className={'heart-render ' + status}>
-      {status !== 'ready' &&
-        (poster ? (
-          <div className="poster">{poster}</div>
-        ) : (
-          <img className="poster" src="heart.webp" alt="Vista anterior del corazón" />
-        ))}
-      {supported && status !== 'failed' && (
-        <SceneBoundary onFail={fail}>
-          <Suspense fallback={null}>
-            <Scene {...props} ready={ready} fail={fail} />
-          </Suspense>
-        </SceneBoundary>
-      )}
+      <div className="heart-canvas">
+        {failed && fallback
+          ? fallback
+          : status !== 'ready' && <img src="heart.webp" alt="Vista anterior del corazón" />}
+        {!failed && (
+          <SceneBoundary onFail={lost}>
+            <Suspense fallback={null}>
+              <Scene {...props} ready={ready} fail={fail} />
+            </Suspense>
+          </SceneBoundary>
+        )}
+      </div>
       <span className="drag-tip">
-        {status === 'failed' ? (
-          poster ? (
+        {failed ? (
+          fallback ? (
             'Esquema 2D'
           ) : (
             'Vista estática · 3D no disponible'

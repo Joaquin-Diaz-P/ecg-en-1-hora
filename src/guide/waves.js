@@ -97,7 +97,7 @@ export function wave(variant = '') {
       QT: [260, 650],
       QTc: [260, 650],
       RR: [300, 1100],
-      segPR: [pEnd, 260],
+      segPR: [pEnd, 260 + delay],
       TP: [650, 900],
     },
   }

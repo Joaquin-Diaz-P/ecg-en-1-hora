@@ -1,63 +1,57 @@
-# Métricas para CV - ECG en 1 hora
+# Métricas de SOS ECG
 
-Esta página ya usa Google Analytics 4 con el ID `G-CBXF831HJ7`.
+La página usa Google Analytics 4 con el ID `G-CBXF831HJ7`. Los datos anteriores al cambio de nombre siguen en la misma propiedad.
 
-## Qué mirar para el CV
+## Configurar una sola vez
 
-Usa siempre un rango de fechas claro, por ejemplo: "desde septiembre de 2025 hasta mayo de 2026".
+Conviene hacerlo antes de publicar la versión nueva: las dimensiones solo muestran datos desde que se crean.
 
-1. Usuarios
-   - Google Analytics > Reports > Acquisition > User acquisition.
-   - Métrica útil: `Total users` o `Active users`.
-   - Frase sugerida: "utilizado por X usuarios únicos".
+1. **Retención.** Administrar > Recogida y modificación de datos > Retención de datos. Cambiar de 2 a 14 meses. Afecta a las exploraciones, no a los informes estándar.
+2. **Dimensiones personalizadas.** Administrar > Visualización de datos > Definiciones personalizadas. Crear estas, todas de alcance «Evento»:
 
-2. Visualizaciones
-   - Google Analytics > Reports > Engagement > Pages and screens.
-   - Métrica útil: `Views`.
-   - Frase sugerida: "con Y visualizaciones".
+| Dimensión | Qué guarda |
+| --- | --- |
+| `curso` | Curso de Medicina, o «Sin responder» |
+| `universidad` | Universidad, o «Sin responder» |
+| `visit_range` | Tramo de visitas: 01, 02-04, 05-09, 10-19, 20+ |
+| `section_title` | Sección abierta |
+| `arrhythmia_name` | Arritmia elegida |
+| `milestone_label` | Tiempo con la página abierta: 30s, 120s, 300s |
 
-3. Uso educativo real
-   - Google Analytics > Reports > Engagement > Events.
-   - Eventos propios:
-     - `study_section_view`: alguien abrió una sección de estudio.
-     - `arrhythmia_selected`: alguien usó el clasificador de arritmias.
-     - `study_milestone`: alguien permaneció estudiando 30, 120 o 300 segundos.
-     - `study_session_start`: se inició una sesión de estudio.
+## Qué mirar
 
-4. Alcance geográfico
-   - Google Analytics > Reports > User > User attributes > Demographic details.
-   - Dimensión útil: país.
-   - Frase sugerida: "con uso registrado en X países".
+| Pregunta | Dónde |
+| --- | --- |
+| ¿Cuántas personas la usaron? | Total de usuarios, en un rango de fechas fijo |
+| ¿Cuántas llegaron a 20 visitas? | Usuarios del evento `study_session_start` con `visit_range` = 20+ |
+| ¿De qué curso y universidad son? | Usuarios del evento `profile_saved`, por `curso` y `universidad` |
+| ¿Qué estudian más? | Evento `study_section_view`, por `section_title` |
+| ¿Cuántas personas respondieron? | Usuarios de `profile_saved` sobre el total de usuarios |
 
-## Dimensiones recomendadas en GA4
+Los tramos se acumulan. Quien llega a 20 visitas también pasó por los tramos anteriores, así que los usuarios de cada tramo son quienes lo alcanzaron. No se suman entre sí.
 
-Para ver mejor los eventos propios, crea dimensiones personalizadas en:
+Una visita nueva empieza tras 30 minutos sin actividad. El conteo parte de cero con esta versión: las visitas anteriores no se incluyen.
 
-Admin > Data display > Custom definitions > Create custom dimension.
+## Límites que hay que declarar
 
-Configura estas dimensiones de alcance `Event`:
+- Analytics cuenta navegadores, no personas. Quien usa teléfono y computador cuenta dos veces.
+- Safari puede borrar a los 7 días lo que guarda la página. En iPhone una misma persona puede aparecer como nueva, lo que sube el total de usuarios y baja las visitas repetidas. Se corrige con un dominio propio y un servidor que entregue el identificador.
+- Los bloqueadores de publicidad ocultan parte de las visitas.
+- El curso y la universidad son voluntarios y los declara cada persona. Informar siempre cuántas respondieron.
+- El denominador de «mi generación» no sale de Analytics: hay que pedir el número de estudiantes del curso.
 
-- `section_id`
-- `section_title`
-- `arrhythmia_id`
-- `arrhythmia_name`
-- `arrhythmia_group`
-- `rhythm_type`
-- `study_seconds`
-- `milestone_label`
+## Respaldo
 
-Las dimensiones no son retroactivas: empiezan a mostrar datos desde que se crean.
+Descargar los informes cada mes en CSV, con el rango de fechas en el nombre del archivo. Así las cifras se pueden demostrar aunque cambie la herramienta.
 
-## Frases listas para curriculum
+## Frases para el currículum
 
-Versión breve:
+Reemplazar las letras por cifras y mantener el período.
 
-> Desarrollé ECG en 1 hora, recurso educativo web de electrocardiografía utilizado por X usuarios únicos, con Y visualizaciones registradas en Google Analytics.
+> Creador de SOS ECG, recurso web abierto para aprender electrocardiografía. Entre [mes y año] y [mes y año] registró X usuarios y Z visitas en Google Analytics.
 
-Versión con interacción:
+> De quienes informaron su curso (n = X), Y % eran internos de Medicina de N universidades.
 
-> Desarrollé ECG en 1 hora, plataforma educativa interactiva de electrocardiografía, con X usuarios únicos, Y visualizaciones y Z interacciones educativas registradas en secciones y clasificador de arritmias.
+## Antes de presentarlo en un congreso
 
-Versión académica:
-
-> Diseñé y publiqué ECG en 1 hora, recurso educativo abierto para el aprendizaje de electrocardiografía, con X usuarios únicos, Y visualizaciones y uso registrado en Z países.
+Preguntar al comité de ética de la facultad si el uso de estas estadísticas necesita revisión o exención, idealmente antes de empezar a recolectar. Las visitas muestran uso, no aprendizaje: para afirmar que la página enseña hace falta una medición aparte, como una prueba breve antes y después.

@@ -9,6 +9,8 @@ import Conduction3D from './Conduction3D'
 import { divideWall, heartGeometry } from './cut'
 import { createMotion, bindMotion } from './motion'
 import { orient } from './leadCamera'
+import { heartState } from '../rhythm/engine'
+import SceneBoundary from './SceneBoundary'
 import url from './heart.glb?url'
 
 function exterior(original, motion, moving) {
@@ -85,10 +87,10 @@ function exterior(original, motion, moving) {
 }
 
 function Model({
-  time,
+  clock,
+  time = 0,
   electric,
   ready,
-  rhythm,
   face,
   sim,
   showNames,
@@ -115,6 +117,12 @@ function Model({
       cover: dissectable ? exterior(mesh.material, motion, true) : null,
     }
   }, [scene, motion, dissectable])
+  useEffect(
+    () => () => {
+      for (const part of [model.rear, model.wall, model.skin, model.cover]) part?.dispose()
+    },
+    [model],
+  )
   // Preparar también los materiales que están ocultos al llegar al laboratorio.
   // Así la primera apertura no tiene que compilar los sombreadores durante el giro.
   const get = useThree((state) => state.get)
@@ -130,9 +138,19 @@ function Model({
   useEffect(() => {
     get().invalidate()
   }, [get, time, face, electric, arrows, showNames, sim, region])
+  useEffect(() => clock?.subscribe(() => get().invalidate()), [clock, get])
   const lid = useRef()
   useFrame(({ invalidate }, delta) => {
-    const f = motion.update(time, rhythm, electric, face, delta, reduced.matches, region)
+    const now = clock?.now ?? time
+    const f = motion.update(
+      now,
+      sim && heartState(sim, now),
+      electric,
+      face,
+      delta,
+      reduced.matches,
+      region,
+    )
     if (f !== Number(face)) invalidate()
     if (lid.current) lid.current.visible = f < 0.999
   }, -1)
@@ -149,10 +167,9 @@ function Model({
           <mesh ref={lid} frustumCulled={false} geometry={model.wall} material={model.cover} />
           <Conduction3D
             motion={motion}
-            time={time}
+            clock={clock}
             electric={electric}
             sim={sim}
-            rhythm={rhythm}
             showNames={showNames}
             arrows={arrows}
             outline={model.loops[0]}
@@ -163,15 +180,31 @@ function Model({
   )
 }
 
-function Camera({ controlsRef, zoom, mapping, cut, region, fail }) {
+function Camera({ controlsRef, zoom, wheel, mapping, cut, region, fail }) {
   const { camera, gl, size } = useThree()
   const get = useThree((state) => state.get)
   const orbit = useRef()
   useEffect(() => {
+    // El navegador puede retirar el contexto 3D, por ejemplo al dejar la página en segundo
+    // plano. Suele devolverlo enseguida: solo si no vuelve queda la vista estática.
     const canvas = gl.domElement
-    canvas.addEventListener('webglcontextlost', fail)
-    return () => canvas.removeEventListener('webglcontextlost', fail)
-  }, [gl, fail])
+    let timer
+    const wait = () => {
+      clearTimeout(timer)
+      timer = setTimeout(() => (document.hidden ? wait() : fail()), 3000)
+    }
+    const back = () => {
+      clearTimeout(timer)
+      get().invalidate()
+    }
+    canvas.addEventListener('webglcontextlost', wait)
+    canvas.addEventListener('webglcontextrestored', back)
+    return () => {
+      clearTimeout(timer)
+      canvas.removeEventListener('webglcontextlost', wait)
+      canvas.removeEventListener('webglcontextrestored', back)
+    }
+  }, [gl, fail, get])
   useEffect(() => {
     const o = new OrbitControls(camera, gl.domElement)
     const invalidate = get().invalidate
@@ -193,6 +226,17 @@ function Camera({ controlsRef, zoom, mapping, cut, region, fail }) {
       if (controlsRef) controlsRef.current = null
     }
   }, [camera, gl, controlsRef, zoom, get])
+  useEffect(() => {
+    // Dentro de una página la rueda la desplaza. Con Ctrl, o al pellizcar el panel táctil, acerca.
+    if (wheel) return
+    const holder = gl.domElement.parentElement
+    const pass = (e) => {
+      if (!e.ctrlKey && !e.metaKey) e.stopPropagation()
+    }
+    const options = { capture: true, passive: true }
+    holder.addEventListener('wheel', pass, options)
+    return () => holder.removeEventListener('wheel', pass, options)
+  }, [gl, wheel])
   useEffect(() => {
     const o = orbit.current
     o.minDistance = mapping ? 3.65 : 2.6
@@ -227,33 +271,41 @@ function Camera({ controlsRef, zoom, mapping, cut, region, fail }) {
   useFrame(() => orbit.current?.update())
 }
 
-export default function Scene({ controlsRef, probes, cut, fail, ...props }) {
+export default function Scene({ controlsRef, probes, cut, wheel, fail, ...props }) {
+  // La descarga fallida queda guardada: se olvida para que otra visita pueda repetirla.
+  const forget = () => {
+    useLoader.clear(GLTFLoader, url)
+    fail()
+  }
   return (
-    <Canvas
-      frameloop="demand"
-      dpr={[controlsRef ? 2 : 1, 2.5]}
-      camera={{ fov: 26, position: [0, 0, 4.65] }}
-      gl={{ alpha: true, antialias: true }}
-    >
-      <ambientLight intensity={1.82} />
-      <directionalLight position={[-3, 4, 4]} intensity={2.25} />
-      <directionalLight position={[3, 1, -2]} color="#ffd9dd" intensity={3} />
-      <directionalLight position={[2, -2, 3]} color="#ffdded" intensity={0.94} />
-      <Camera
-        fail={fail}
-        region={props.region}
-        mapping={!!probes}
-        controlsRef={controlsRef}
-        zoom={!!controlsRef}
-        cut={!!cut}
-      />
-      <Model
-        dissectable={!!controlsRef && props.region == null}
-        {...props}
-        mapping={!!probes}
-        face={!!cut}
-      />
-      {probes && <LeadMap {...probes} time={props.time} />}
-    </Canvas>
+    <SceneBoundary onFail={forget}>
+      <Canvas
+        frameloop="demand"
+        dpr={[controlsRef ? 2 : 1, 2.5]}
+        camera={{ fov: 26, position: [0, 0, 4.65] }}
+        gl={{ alpha: true, antialias: true }}
+      >
+        <ambientLight intensity={1.82} />
+        <directionalLight position={[-3, 4, 4]} intensity={2.25} />
+        <directionalLight position={[3, 1, -2]} color="#ffd9dd" intensity={3} />
+        <directionalLight position={[2, -2, 3]} color="#ffdded" intensity={0.94} />
+        <Camera
+          fail={fail}
+          region={props.region}
+          mapping={!!probes}
+          controlsRef={controlsRef}
+          zoom={!!controlsRef}
+          wheel={wheel}
+          cut={!!cut}
+        />
+        <Model
+          dissectable={!!controlsRef && props.region == null}
+          {...props}
+          mapping={!!probes}
+          face={!!cut}
+        />
+        {probes && <LeadMap {...probes} clock={props.clock} />}
+      </Canvas>
+    </SceneBoundary>
   )
 }

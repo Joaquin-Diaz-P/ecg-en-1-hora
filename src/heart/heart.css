@@ -1,0 +1,738 @@
+/* Visores del corazón: lienzo común, laboratorio 3D y atlas de paredes. */
+
+/* ---------- Lienzo ---------- */
+.heart-render {
+  position: absolute;
+  inset: 0;
+  cursor: grab;
+}
+.heart-render:active {
+  cursor: grabbing;
+}
+.heart-render.failed {
+  cursor: auto;
+}
+.heart-render .over-probe {
+  cursor: pointer;
+}
+/* Deslizar en vertical desplaza la página. A pantalla completa el giro es libre. */
+.heart-render,
+.heart-render canvas {
+  touch-action: pan-y !important;
+}
+:is(.expanded, .player-large) .heart-render:not(.failed),
+:is(.expanded, .player-large) canvas {
+  touch-action: none !important;
+}
+.heart-canvas {
+  position: absolute;
+  inset: 5% 5% 10%;
+  filter: drop-shadow(5px 16px 15px #8425462b);
+}
+.heart-canvas > * {
+  position: absolute !important;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: contain;
+}
+.heart-render.loading .heart-canvas > div {
+  opacity: 0;
+}
+.drag-tip {
+  position: absolute;
+  inset: auto 0 9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: #775362;
+  font-size: 0.8125rem;
+  line-height: 1.2;
+  pointer-events: none;
+}
+
+/* Herramientas sobre el modelo: a la izquierda qué se ve, a la derecha la cámara. */
+.heart-tools {
+  position: absolute;
+  inset: 12px 12px auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+.heart-tools > button {
+  min-height: 38px;
+  pointer-events: auto;
+}
+.heart-tools > .outline {
+  padding: 0 13px;
+  font-size: 0.875rem;
+}
+.heart-tools > .icon-btn {
+  width: 38px;
+}
+.heart-tools > :not(.icon-btn) + .icon-btn {
+  margin-left: auto;
+}
+.heart-tools > button:is(:hover:enabled, [aria-pressed='true']) {
+  background: var(--soft);
+}
+.heart-tools .open-heart {
+  min-width: 8.9em;
+}
+.heart-tools > .labels-toggle[aria-pressed='true']:enabled {
+  border-color: var(--wine);
+  background: var(--wine);
+  color: white;
+}
+.heart-tools > button:disabled {
+  background: #faf4f6;
+}
+.heart-tools > strong {
+  color: var(--wine);
+  font-size: 0.875rem;
+}
+@media (pointer: coarse) {
+  .heart-tools > button {
+    min-height: 44px;
+  }
+  .heart-tools > .icon-btn {
+    width: 44px;
+  }
+}
+
+/* ---------- Laboratorio ---------- */
+/* --rest es todo lo que rodea al trazado. Con él, el panel cabe completo en la pantalla. */
+.heart-lab {
+  --rest: 612px;
+  --shape: 1.25;
+  --least: 240px;
+}
+.heart-lab:has(.mapping) {
+  --rest: 632px;
+  --shape: 1.053;
+  --least: 205px;
+}
+.lab-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(384px, 37%, 440px);
+  overflow: hidden;
+}
+.anatomy {
+  position: relative;
+  isolation: isolate;
+  min-height: 440px;
+  overflow: hidden;
+  background: var(--stage);
+}
+.anatomy .heart-canvas {
+  inset: 58px 0 30px;
+}
+.mapping .heart-canvas {
+  inset: 46px 0 26px;
+  filter: drop-shadow(1px 6px 7px #84254623);
+}
+.readout {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 20px 24px;
+}
+.readout h2 {
+  font-size: clamp(1.3125rem, 1.9vw, 1.625rem);
+}
+.readout > .between strong {
+  color: var(--wine);
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* Sitio para tres cifras: el tiempo crece hacia la izquierda y no empuja a «800 ms». */
+.readout .playback output {
+  min-width: 6.2em;
+  text-align: right;
+}
+/* Alto fijo: al avanzar el latido cambia el texto pero no se mueve el panel. */
+.guide-status {
+  min-height: 2.9em;
+  color: var(--text);
+  font-size: 0.9375rem;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+.mapping .guide-status {
+  font-size: 0.875rem;
+}
+.septum-steps {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 7px;
+}
+.septum-steps .segmented button {
+  min-height: 32px;
+  padding-inline: 14px;
+}
+.repeat-stage {
+  min-width: 9.4em;
+  min-height: 40px;
+  padding: 0 14px;
+  font-size: 0.875rem;
+}
+.septum-steps .choices {
+  gap: 6px;
+}
+.septum-steps .choices button {
+  flex: 1 1 auto;
+  padding: 0 8px;
+  font-size: 0.84375rem;
+}
+.timeline {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--paper-edge);
+  border-radius: 12px;
+  background: var(--paper);
+  cursor: ew-resize;
+  touch-action: pan-y;
+  user-select: none;
+}
+.timeline span {
+  position: absolute;
+  top: 7px;
+  right: 10px;
+  z-index: 1;
+  color: #805467;
+  font-size: 0.71875rem;
+  line-height: 1.2;
+  pointer-events: none;
+}
+.beat {
+  display: block;
+  width: clamp(var(--least), (100dvh - var(--rest)) * var(--shape), 100%);
+  margin-inline: auto;
+  overflow: visible;
+}
+.phase-row {
+  display: flex;
+  gap: 6px;
+}
+.phase-row button {
+  flex: 1;
+  min-width: 0;
+  padding: 0 4px;
+}
+.readout .legend {
+  justify-content: center;
+}
+
+/* Derivaciones */
+.lead-picker {
+  container-type: inline-size;
+  display: grid;
+  gap: 6px;
+  font-size: 0.84375rem;
+}
+.lead-picker > div:not(.view-from) {
+  display: grid;
+  grid-template-columns: minmax(88px, min-content) repeat(6, minmax(0, 1fr));
+  gap: 4px;
+}
+.lead-picker button {
+  min-height: 34px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: #f6f2f4;
+  color: #665460;
+  font-weight: 600;
+  transition:
+    background 0.18s,
+    border-color 0.18s,
+    color 0.18s;
+}
+.lead-picker > div:not(.view-from) > :first-child {
+  padding-inline: 5px;
+  font-size: 0.78125rem;
+}
+.lead-picker button:hover {
+  border-color: var(--red);
+}
+.lead-picker button[aria-pressed='true'] {
+  border-color: var(--rose);
+  background: var(--soft);
+  color: var(--red);
+}
+.lead-picker button[data-active] {
+  border-color: var(--red);
+  background: var(--red);
+  color: white;
+}
+.view-from {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.view-from label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+}
+.view-from select {
+  min-height: 36px;
+  font-size: 0.875rem;
+}
+.view-from button {
+  min-height: 36px;
+  padding: 0 11px;
+  border-color: var(--edge);
+  background: white;
+  color: var(--wine);
+}
+@media (pointer: coarse) {
+  .lead-picker button,
+  .view-from select {
+    min-height: 42px;
+  }
+}
+/* Donde la fila no cabe, los dos botones comparten la línea siguiente. */
+@container (max-width: 22.5rem) {
+  .view-from {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .view-from label {
+    grid-column: 1 / -1;
+  }
+  .view-from select {
+    flex: 1;
+  }
+}
+@container (max-width: 18.4375rem) {
+  .lead-picker > div:not(.view-from) {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .lead-picker > div:not(.view-from) > :first-child {
+    grid-column: 1 / -1;
+  }
+}
+@container (max-width: 13rem) {
+  .lead-picker > div:not(.view-from) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 60.0625em) and (max-height: 53.125em) {
+  .heart-lab {
+    --rest: 528px;
+  }
+  .heart-lab:has(.mapping) {
+    --rest: 556px;
+  }
+  .readout {
+    gap: 8px;
+    padding: 12px 22px;
+  }
+  .readout h2 {
+    font-size: 1.3125rem;
+  }
+  .guide-status {
+    font-size: 0.875rem;
+  }
+  .septum-steps {
+    gap: 6px;
+  }
+  .repeat-stage,
+  .phase-row button {
+    min-height: 36px;
+  }
+  .septum-steps .segmented {
+    padding: 3px;
+  }
+  .septum-steps .segmented button {
+    min-height: 30px;
+  }
+  .septum-steps .choices button {
+    min-height: 32px;
+  }
+}
+@media (pointer: coarse) {
+  .septum-steps :is(.segmented, .choices) button,
+  .phase-row button,
+  .repeat-stage {
+    min-height: 40px;
+  }
+}
+@media (pointer: coarse) and (min-width: 60.0625em) {
+  .heart-lab:has(.anatomy) {
+    --rest: 640px;
+  }
+}
+@media (pointer: coarse) and (min-width: 60.0625em) and (max-height: 53.125em) {
+  .heart-lab:has(.anatomy) {
+    --rest: 576px;
+  }
+}
+/* En una tableta vertical el corazón ocupa todo el ancho y el panel se reparte abajo. */
+@media (min-width: 46.3125em) and (max-width: 60em) and (min-height: 30.0625em) {
+  .lab-panel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .anatomy {
+    height: clamp(420px, 46dvh, 640px);
+  }
+  .readout {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto auto 1fr auto auto;
+    gap: 12px 28px;
+  }
+  .readout > * {
+    grid-column: 1;
+  }
+  .readout > :is(.timeline, .phase-row, .playback) {
+    grid-column: 2;
+  }
+  .readout > .timeline {
+    grid-row: 1 / 4;
+    align-self: center;
+  }
+  .beat {
+    width: min(100%, 370px);
+  }
+  .readout > .phase-row {
+    grid-row: 4;
+  }
+  .readout > .playback {
+    grid-row: 5;
+  }
+  .readout > .legend {
+    grid-row: 5;
+    align-self: center;
+    justify-content: flex-start;
+  }
+}
+/* En el teléfono el modelo, el trazado y sus controles van juntos. El resto sigue abajo. */
+@media (max-width: 46.25em) {
+  .heart-lab .title-row {
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .heart-lab .title-row .kicker {
+    display: none;
+  }
+  .heart-lab .title-row h1 {
+    font-size: clamp(1.25rem, 5.8vw, 1.5rem);
+    white-space: nowrap;
+  }
+  .heart-lab .title-row .between {
+    gap: 6px;
+  }
+  .heart-lab .title-row .segmented {
+    font-size: 0.8125rem;
+  }
+  .heart-lab .title-row .segmented button {
+    padding-inline: 9px;
+  }
+  .lab-panel {
+    display: block;
+  }
+  .anatomy {
+    height: clamp(310px, 41dvh, 390px);
+    min-height: 0;
+  }
+  .anatomy .heart-canvas {
+    inset: 46px 0 22px;
+  }
+  .mapping .heart-canvas {
+    inset: 28px 0 20px;
+  }
+  .heart-tools {
+    inset: 8px 8px auto;
+    gap: 6px;
+  }
+  .heart-tools > .outline {
+    padding: 0 11px;
+    font-size: 0.84375rem;
+  }
+  .heart-tools .power span {
+    display: none;
+  }
+  .drag-tip {
+    bottom: 5px;
+    font-size: 0.75rem;
+  }
+  .readout {
+    gap: 9px;
+    padding: 12px 14px 16px;
+  }
+  .readout h2 {
+    font-size: 1.1875rem;
+  }
+  .readout > .between + .guide-status {
+    margin-top: -6px;
+  }
+  .guide-status {
+    min-height: 1.45em;
+    font-size: 0.875rem;
+  }
+  .beat {
+    width: min(100%, 252px);
+  }
+  .readout .playback {
+    gap: 10px;
+  }
+  .septum-steps {
+    order: 1;
+  }
+  .readout .legend {
+    order: 2;
+  }
+}
+@media (max-width: 23.75em) {
+  .heart-lab .title-row .segmented button {
+    padding-inline: 7px;
+  }
+  .septum-steps .choices button {
+    padding: 0 5px;
+  }
+}
+@media (max-width: 21.875em) {
+  .heart-lab .title-row,
+  .heart-lab .title-row .between {
+    gap: 4px;
+  }
+  .heart-lab .title-row h1 {
+    font-size: 1.0625rem;
+  }
+  .heart-lab .title-row .segmented {
+    padding: 3px;
+    font-size: 0.78125rem;
+  }
+  .heart-lab .title-row .segmented button {
+    padding-inline: 6px;
+  }
+  .heart-tools {
+    gap: 4px;
+  }
+  .heart-tools > .outline {
+    padding: 0 6px;
+    font-size: 0.78125rem;
+  }
+  .heart-tools > .power {
+    padding: 0 8px;
+  }
+  .heart-tools .open-heart {
+    min-width: 8.4em;
+  }
+  .repeat-stage {
+    min-width: 0;
+    padding: 0 10px;
+  }
+  .septum-steps .segmented button {
+    padding-inline: 9px;
+  }
+  .septum-steps .choices {
+    gap: 5px;
+  }
+  .septum-steps .choices button {
+    padding: 0 3px;
+    font-size: 0.75rem;
+  }
+}
+
+/* Pantalla completa */
+.expanded {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  grid-template-rows: auto minmax(min-content, 1fr) auto;
+  width: 100%;
+  padding: 16px max(var(--gutter), env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom))
+    max(var(--gutter), env(safe-area-inset-left));
+  overflow: auto;
+  background: #fffdfd;
+}
+.expanded .title-row {
+  margin-bottom: 12px;
+}
+.heart-lab:not(.expanded) > .caption {
+  max-width: 90ch;
+}
+/* Ampliado en el teléfono: el corazón crece y el trazado con sus controles siguen a la vista. */
+@media (max-width: 46.25em) {
+  .expanded {
+    display: block;
+    padding-block: calc(8px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-bottom));
+  }
+  .expanded .anatomy {
+    height: clamp(330px, 100dvh - 450px, 560px);
+  }
+}
+@media (max-width: 46.25em) and (min-height: 30.0625em) {
+  .expanded {
+    padding-top: 0;
+  }
+  .expanded .beat {
+    width: min(100%, 222px);
+  }
+  .expanded .title-row {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    margin: 0 calc(-1 * var(--gutter)) 4px;
+    padding: calc(8px + env(safe-area-inset-top)) var(--gutter) 8px;
+    background: #fffdfd;
+  }
+}
+body:has(.expanded, .player-large) {
+  overflow: hidden;
+}
+/* Teléfono en horizontal: el corazón se queda a la vista a un lado y el panel se desplaza al otro. */
+@media (min-width: 35em) and (max-height: 30em) {
+  .heart-lab .title-row {
+    margin-bottom: 10px;
+  }
+  .heart-lab .title-row .kicker {
+    display: none;
+  }
+  .lab-panel {
+    display: grid;
+    grid-template-columns: minmax(0, 0.86fr) minmax(0, 1fr);
+    overflow: clip;
+  }
+  .lab-panel .anatomy {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+    min-height: 0;
+    overflow: clip;
+  }
+  .lab-panel .anatomy > * {
+    position: sticky;
+    inset: 0 auto auto;
+    grid-area: 1 / 1;
+    align-self: start;
+  }
+  .anatomy > .heart-render {
+    height: 100dvh;
+  }
+  .anatomy > .heart-tools {
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 10px 10px 0;
+  }
+  .heart-tools .power span {
+    display: none;
+  }
+  .readout {
+    display: flex;
+    justify-content: flex-start;
+    gap: 10px;
+    padding: 12px 14px 16px;
+  }
+  .readout h2 {
+    font-size: 1.1875rem;
+  }
+  .readout > .between + .guide-status {
+    margin-top: -6px;
+  }
+  .guide-status {
+    min-height: 1.45em;
+    font-size: 0.875rem;
+  }
+  /* El trazado, las fases y el botón de reproducir caben junto al corazón. */
+  .beat {
+    width: min(100%, max(190px, (100dvh - 184px) * var(--shape)));
+  }
+  .mapping .beat {
+    width: min(100%, (100dvh - 124px) * var(--shape));
+  }
+  .readout > .septum-steps {
+    order: 1;
+  }
+  .readout > .legend {
+    order: 2;
+  }
+  .expanded {
+    display: block;
+    padding-block: calc(8px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-bottom));
+  }
+}
+/* Ampliado, el corazón ocupa toda la mitad. El título y la salida pasan al otro lado y siguen
+   ahí al desplazar el panel. */
+@media (min-width: 40em) and (max-height: 30em) {
+  .expanded {
+    display: grid;
+    grid-template-columns: minmax(0, 0.94fr) minmax(0, 1fr);
+    grid-template-rows: 3.75rem auto 1fr;
+    padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    scroll-padding-top: 4rem;
+  }
+  .expanded .lab-panel {
+    display: contents;
+  }
+  .expanded .anatomy {
+    grid-area: 1 / 1 / 4;
+  }
+  .expanded :is(.title-row, .readout, .caption) {
+    grid-column: 2;
+    margin: 0;
+    padding: 0 16px;
+  }
+  .expanded .title-row {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    grid-row: 1 / 4;
+    align-self: start;
+    flex-wrap: nowrap;
+    height: 3.75rem;
+    background: #fffdfd;
+  }
+  .expanded .title-row h1 {
+    font-size: clamp(1.0625rem, 2.6vw, 1.375rem);
+    white-space: nowrap;
+  }
+  .expanded .title-row .segmented button {
+    padding-inline: clamp(6px, 3.6vw - 16.5px, 16px);
+  }
+  .expanded .readout {
+    grid-row: 2;
+  }
+  .expanded .septum-steps .choices button {
+    padding-inline: 5px;
+  }
+  .expanded .caption {
+    grid-row: 3;
+    padding-block: 10px 14px;
+  }
+}
+
+/* ---------- Atlas de paredes ---------- */
+.atlas-heart {
+  position: relative;
+  isolation: isolate;
+  height: clamp(350px, 64cqw, 505px);
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--stage);
+}
+.atlas-heart .heart-canvas {
+  inset: 6px 0 28px;
+}
+.atlas-heart .icon-btn {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+@container (max-width: 32.5rem) {
+  .atlas-heart {
+    height: clamp(338px, 104cqw, 425px);
+  }
+}

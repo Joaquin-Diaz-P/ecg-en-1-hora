@@ -15,6 +15,79 @@ const profiles = [
   [firefox, { viewport: { width: 1280, height: 800 } }, 'Firefox'],
   [chromium, { viewport: { width: 360, height: 760 } }, 'sin WebGL'],
 ]
+async function checkAxe(p, name, page, errors) {
+  const v = await p.evaluate(async () =>
+    (
+      await window.axe.run(document, {
+        runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
+      })
+    ).violations.map((r) => [
+      r.id,
+      r.nodes.length,
+      r.nodes.slice(0, 2).map((n) => [n.target, n.failureSummary.slice(0, 165)]),
+    ]),
+  )
+  if (!v.length) return
+  console.log(name, page, JSON.stringify(v))
+  errors.push('Accesibilidad ' + page)
+}
+// Curso, universidad y número de visita: qué se pregunta, qué se guarda y qué se envía.
+async function checkProfile(p, name, axe, errors) {
+  const card = p.locator('.profile')
+  const events = (type) =>
+    p.evaluate(
+      (type) =>
+        window.dataLayer.filter((e) => e[0] === 'event' && e[1] === type).map((e) => ({ ...e[2] })),
+      type,
+    )
+  // Recargar con el corazón a medio cargar cortaría sus texturas.
+  const reload = async () => {
+    await p.reload()
+    await p.waitForSelector('.heart-render.ready,.heart-render.failed')
+  }
+  // Otra visita: la última actividad queda una hora atrás.
+  const comeBack = async () => {
+    await p.evaluate(() => {
+      const visit = JSON.parse(localStorage.getItem('ecg.visitas'))
+      localStorage.setItem('ecg.visitas', JSON.stringify({ ...visit, at: visit.at - 3600000 }))
+    })
+    await reload()
+  }
+  await card.waitFor()
+  if (axe) await checkAxe(p, name, 'tarjeta', errors)
+  const [first] = await events('study_session_start')
+  assert.equal(first.visit_number, 1)
+  assert.equal(first.curso, 'Sin responder')
+  await card.getByRole('button', { name: 'Ahora no' }).click()
+  await reload()
+  assert.equal(await card.count(), 0, 'No insistir en la misma visita')
+  assert.equal((await events('study_session_start')).length, 0, 'Recargar no es otra visita')
+  await comeBack()
+  await card.waitFor()
+  assert.equal((await events('study_session_start'))[0].visit_range, '02-04')
+  await card.getByRole('button', { name: 'Guardar' }).click()
+  assert.equal(await card.count(), 1, 'Faltan respuestas')
+  await card.getByLabel('7.º', { exact: true }).click()
+  await card.locator('select').selectOption('Universidad de Chile')
+  await card.getByRole('button', { name: 'Guardar' }).click()
+  const [saved] = await events('profile_saved')
+  assert.deepEqual([saved.curso, saved.universidad], ['7.º', 'Universidad de Chile'])
+  await comeBack()
+  assert.equal(await card.count(), 0, 'Ya respondió')
+  const [third] = await events('study_session_start')
+  assert.deepEqual([third.visit_number, third.curso], [3, '7.º'])
+  // El curso caduca al empezar otro año académico.
+  await p.evaluate(() => {
+    const profile = JSON.parse(localStorage.getItem('ecg.perfil'))
+    localStorage.setItem('ecg.perfil', JSON.stringify({ ...profile, season: profile.season - 1 }))
+  })
+  await reload()
+  await card.waitFor()
+  assert(await card.getByLabel('7.º', { exact: true }).isChecked())
+  await card.getByRole('button', { name: 'Guardar' }).click()
+  if (axe)
+    await p.addScriptTag({ content: readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8') })
+}
 async function check([engine, options, name]) {
   const fallback = name === 'sin WebGL'
   const home =
@@ -75,6 +148,7 @@ async function check([engine, options, name]) {
     const axe = process.env.AXE === '1'
     if (axe)
       await p.addScriptTag({ content: readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8') })
+    await checkProfile(p, name, axe, errors)
     for (const page of [
       'inicio',
       'como-leer',
@@ -183,23 +257,7 @@ async function check([engine, options, name]) {
         await btn('q · Septo')
         await btn('Etiquetas')
       }
-      if (axe) {
-        const v = await p.evaluate(async () =>
-          (
-            await window.axe.run(document, {
-              runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
-            })
-          ).violations.map((r) => [
-            r.id,
-            r.nodes.length,
-            r.nodes.slice(0, 2).map((n) => [n.target, n.failureSummary.slice(0, 165)]),
-          ]),
-        )
-        if (v.length) {
-          console.log(name, page, JSON.stringify(v))
-          errors.push('Accesibilidad ' + page)
-        }
-      }
+      if (axe) await checkAxe(p, name, page, errors)
       if (await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1))
         errors.push('Ancho ' + page)
       if (process.env.SHOTS)

@@ -4,11 +4,9 @@ import {
   ArrowRight,
   ArrowUpRight,
   Box,
-  ChevronRight,
   Menu,
   X,
   GraduationCap,
-  BookOpen,
   Gauge,
   MousePointerClick,
   Rotate3D,
@@ -16,9 +14,15 @@ import {
   Columns2,
   Maximize2,
   CircleDot,
-  History,
+  LifeBuoy,
 } from 'lucide-react'
-import { trackAnalyticsEvent, trackSectionView } from './analytics'
+import {
+  registerActivity,
+  sendEvent,
+  shouldAskProfile,
+  trackSectionView,
+} from './analytics'
+import { brand } from './brand'
 import Reading from './guide/Reading'
 import WaveExplorer from './guide/WaveExplorer'
 import Analysis from './guide/Analysis'
@@ -28,22 +32,27 @@ import Frequency from './frequency/Frequency'
 import HeartLab from './heart/HeartLab'
 import HeroHeart from './heart/HeroHeart'
 import TopicArt from './TopicArt'
+import SosStrip from './SosStrip'
+import Profile from './Profile'
+import focusNext from './focusNext'
 
 const topics = [
   ['como-leer', 'Cómo leer un ECG', 'Lectura sistemática'],
-  ['analisis-inicial', 'Análisis inicial', 'Ritmo, frecuencia y eje'],
-  ['por-partes', 'Onda por partes', 'Ondas e intervalos'],
-  ['cardiopatia-isquemica', 'Cardiopatía isquémica', 'Isquemia, lesión y necrosis'],
-  ['arritmias', 'Arritmias', 'Origen y regularidad'],
+  ['analisis-inicial', 'Análisis inicial', 'Ritmo, frecuencia y\u00a0eje'],
+  ['por-partes', 'Onda por partes', 'Ondas e\u00a0intervalos'],
+  ['cardiopatia-isquemica', 'Cardiopatía isquémica', 'Isquemia, lesión y\u00a0necrosis'],
+  ['arritmias', 'Arritmias', 'Origen y\u00a0regularidad'],
 ]
-// Página de inicio: qué hay en cada sección y consejos para usar la guía.
-const sections = [
-  ['como-leer', 'Cómo leer un ECG', 'El orden para revisar un ECG de 12 derivaciones, paso a paso sobre un ejemplo.'],
-  ['analisis-inicial', 'Análisis inicial', 'Ritmo regular o irregular, cálculo de la frecuencia y eje eléctrico con un vector que puedes girar.'],
-  ['por-partes', 'Onda por partes', 'Cada onda, segmento e intervalo en un trazado que puedes tocar, con formas alteradas para comparar.'],
-  ['cardiopatia-isquemica', 'Cardiopatía isquémica', 'Isquemia, lesión y necrosis, la evolución del infarto y la pared que representa cada derivación.'],
-  ['arritmias', 'Arritmias', 'Cada arritmia con el corazón abierto y animado, un ECG sincronizado y el trazado real.'],
-  ['corazon', 'Corazón 3D', 'El ciclo cardíaco en un modelo 3D y cómo lo mira cada derivación.'],
+// Página de inicio: dudas frecuentes frente a un ECG y consejos para usar la guía.
+const doubts = [
+  ['como-leer', 'No sé por dónde empezar', 'El orden para revisar un ECG de 12 derivaciones, paso a paso.'],
+  ['analisis-inicial', '¿El ritmo es regular?', 'Cómo distinguir un ritmo regular de uno irregular.'],
+  ['frecuencia', '¿Cuál es la frecuencia?', 'Cómo calcularla sobre el trazado.'],
+  ['eje', '¿Dónde está el eje?', 'El eje eléctrico, con un vector que puedes girar.'],
+  ['por-partes', '¿Esta onda es normal?', 'Cada onda, segmento e intervalo, con formas alteradas para comparar.'],
+  ['cardiopatia-isquemica', '¿Hay isquemia o infarto?', 'Isquemia, lesión y necrosis, y la pared que representa cada derivación.'],
+  ['arritmias', '¿Qué arritmia es?', 'Responde frecuencia, ritmo y QRS para acotar la lista.'],
+  ['corazon/derivaciones', '¿Qué mira cada derivación?', 'Las 12 derivaciones alrededor de un corazón 3D.'],
 ]
 const tips = [
   [<Gauge size={20} />, 'Baja la velocidad', 'Si una animación va muy rápida, elige 0,35×, 0,25× o 0,1× junto al botón de reproducir. Las arritmias parten en 0,5× o 0,1× según el ritmo.'],
@@ -53,7 +62,6 @@ const tips = [
   [<Columns2 size={20} />, 'Compara', 'El botón Comparar muestra dos arritmias lado a lado.'],
   [<Maximize2 size={20} />, 'Amplía', 'Los ECG representativos se abren en grande con el ícono de ampliar.'],
   [<CircleDot size={20} />, 'Apuntes', 'En Onda por partes, el punto rojo marca las partes con apuntes de la ayudantía.'],
-  [<History size={20} />, 'Retoma', 'La guía recuerda la última sección visitada y te ofrece continuar.'],
 ]
 const sequence = [...topics]
 sequence.splice(2, 0, ['frecuencia', 'Frecuencia cardíaca'], ['eje', 'Eje eléctrico'])
@@ -62,26 +70,37 @@ const current = () =>
   Object.hasOwn(titles, location.hash.slice(1).split('/')[0])
     ? location.hash.slice(1).split('/')[0]
     : 'inicio'
-const progressKey = 'ecg.ultima-seccion'
-function savedPage() {
-  try {
-    const key = localStorage.getItem(progressKey)
-    if (Object.hasOwn(titles, key)) return key
-  } catch {
-    /* La navegación funciona también sin almacenamiento. */
-  }
+// Cada visita del historial recuerda su posición. Al volver con Atrás la página queda
+// donde estaba y al seguir un enlace empieza desde arriba.
+const positions = new Map()
+function visit() {
+  if (!history.state?.visit) history.replaceState({ ...history.state, visit: Date.now() }, '')
+  return history.state.visit
 }
 
 function Header({ page }) {
   const panel = useRef(null)
   const section = ['frecuencia', 'eje'].includes(page) ? 'analisis-inicial' : page
   const active = (id) => (page === id ? 'page' : undefined)
+  // El índice se cierra al volver con Atrás o si la ventana crece hasta mostrar el menú.
+  useEffect(() => {
+    const close = () => panel.current.close()
+    const wide = window.matchMedia('(min-width: 60.0625em)')
+    window.addEventListener('hashchange', close)
+    wide.addEventListener('change', close)
+    return () => {
+      window.removeEventListener('hashchange', close)
+      wide.removeEventListener('change', close)
+    }
+  }, [])
   return (
     <header className="site-header">
       <div className="wrap head-row">
-        <a href="#inicio" className="brand" aria-label="ECG en 1 hora · Inicio">
+        <a href="#inicio" className="brand" aria-label={brand + ' · Inicio'}>
           <img src="mark.svg" width="38" height="38" alt="" />
-          ECG en 1 hora
+          <span>
+            <b>{brand.split(' ')[0]}</b> {brand.split(' ').slice(1).join(' ')}
+          </span>
         </a>
         <nav aria-label="Índice de la guía">
           <a href="#inicio" aria-current={active('inicio')}>Inicio</a>
@@ -125,7 +144,9 @@ function Header({ page }) {
                 </a>
                 {i === 1 && (
                   <div className="sub">
-                    <a href="#analisis-inicial">Ritmo</a>
+                    <a href="#analisis-inicial" aria-current={active('analisis-inicial')}>
+                      Ritmo
+                    </a>
                     <a href="#frecuencia" aria-current={active('frecuencia')}>
                       Frecuencia
                     </a>
@@ -148,42 +169,63 @@ function Header({ page }) {
 }
 
 function Home() {
-  const [last] = useState(savedPage)
-  const resume = last && last !== 'corazon'
+  const help = useRef(null)
   return (
     <>
       <section className="hero">
         <div className="wrap hero-row">
           <div className="intro">
             <p className="kicker">
-              <BookOpen size={17} /> Guía interactiva
+              <LifeBuoy size={17} /> Ayuda para leer un ECG
             </p>
             <h1>
-              Aprende ECG
+              ¿Te tocó leer
               <br />
-              <em>en una hora</em>
+              <em>un electro?</em>
             </h1>
             <p className="lead">
-              Aprende a interpretar un electrocardiograma paso a paso, desde el ritmo hasta las
-              arritmias.
+              Aprende electrocardiografía desde cero o resuelve una duda puntual, con trazados que
+              puedes tocar y un corazón en 3D.
             </p>
             <div className="actions">
-              <a className="primary" href={'#' + (resume ? last : 'como-leer')}>
-                {resume ? 'Continuar' : 'Empezar la guía'}
+              <a className="primary" href="#como-leer">
+                Empezar
                 <ArrowRight size={19} />
               </a>
-              <a className="outline" href="#corazon">
-                <Box size={19} />
-                {last === 'corazon' ? 'Retomar en 3D' : 'Explorar en 3D'}
-              </a>
+              <button
+                className="outline"
+                onClick={() => {
+                  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+                  help.current.scrollIntoView({ behavior: calm ? 'auto' : 'smooth' })
+                  help.current.focus({ preventScroll: true })
+                }}
+              >
+                <LifeBuoy size={19} />
+                Tengo una duda
+              </button>
             </div>
-            {resume && (
-              <a className="resume" href={'#' + last}>
-                Retomar en {titles[last]} <ChevronRight size={14} />
-              </a>
-            )}
           </div>
           <HeroHeart />
+        </div>
+      </section>
+      <section className="wrap doubts" aria-labelledby="dudas">
+        <div className="doubts-head">
+          <div>
+            <h2 id="dudas" ref={help} tabIndex="-1">
+              ¿Con qué necesitas ayuda?
+            </h2>
+            <p>Elige la duda y llega directo a la explicación.</p>
+          </div>
+          <SosStrip />
+        </div>
+        <div className="doubts-grid">
+          {doubts.map(([id, title, text]) => (
+            <a key={id} href={'#' + id}>
+              <h3>{title}</h3>
+              <p>{text}</p>
+              <ArrowRight size={18} />
+            </a>
+          ))}
         </div>
       </section>
       <section className="wrap topics">
@@ -209,28 +251,17 @@ function Home() {
       </section>
       <section className="wrap guide-help" aria-labelledby="como-usar">
         <h2 id="como-usar">Cómo usar la guía</h2>
-        <div className="help-grid">
-          <div className="sheet help-sections">
-            <p className="kicker">Qué hay en cada sección</p>
-            {sections.map(([id, title, text]) => (
-              <a key={id} href={'#' + id}>
+        <ul className="help-tips">
+          {tips.map(([icon, title, text]) => (
+            <li key={title}>
+              {icon}
+              <div>
                 <strong>{title}</strong>
-                <span>{text}</span>
-              </a>
-            ))}
-          </div>
-          <ul className="help-tips">
-            {tips.map(([icon, title, text]) => (
-              <li key={title}>
-                {icon}
-                <div>
-                  <strong>{title}</strong>
-                  <p>{text}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </div>
+                <p>{text}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
       </section>
     </>
   )
@@ -264,15 +295,38 @@ function Lesson({ page }) {
 
 export default function App() {
   const [page, setPage] = useState(current)
+  // La tarjeta sale sola al entrar o la abre el botón del pie, que al cerrarla recupera el foco
+  // si se sigue en la misma sección.
+  const [asking, setAsking] = useState(null)
   const previous = useRef(null)
+  const place = useRef(null)
   useEffect(() => {
-    const update = () => setPage(current())
+    history.scrollRestoration = 'manual'
+    place.current = visit()
+    positions.set(place.current, history.state.top)
+    const update = () => {
+      positions.set(place.current, window.scrollY)
+      place.current = visit()
+      setPage(current())
+    }
+    const leave = () => history.replaceState({ ...history.state, top: window.scrollY }, '')
     window.addEventListener('hashchange', update)
-    trackAnalyticsEvent('study_session_start')
+    window.addEventListener('pagehide', leave)
+    // Un teléfono conserva la pestaña abierta durante días: volver a ella también es una visita.
+    const resume = () => {
+      if (document.visibilityState !== 'visible') return
+      registerActivity()
+      // Otra pestaña pudo responder. Detrás de una vista ampliada no aparece: ahí no se ve,
+      // pero recibiría el foco.
+      if (!shouldAskProfile()) setAsking((open) => (open?.by ? open : null))
+      else if (!document.querySelector('[aria-modal], dialog[open]')) setAsking((open) => open ?? {})
+    }
+    document.addEventListener('visibilitychange', resume)
+    resume()
     const timers = [30, 120, 300].map((seconds) =>
       setTimeout(
         () =>
-          trackAnalyticsEvent('study_milestone', {
+          sendEvent('study_milestone', {
             study_seconds: seconds,
             milestone_label: seconds + 's',
           }),
@@ -281,39 +335,62 @@ export default function App() {
     )
     return () => {
       window.removeEventListener('hashchange', update)
+      window.removeEventListener('pagehide', leave)
+      document.removeEventListener('visibilitychange', resume)
       timers.forEach(clearTimeout)
     }
   }, [])
   useEffect(() => {
     if (previous.current === page) return
-    document.title = titles[page] + ' · ECG en 1 hora'
-    window.scrollTo(0, 0)
+    document.title = titles[page] + ' · ' + brand
+    window.scrollTo(0, positions.get(place.current) ?? 0)
     if (previous.current) document.querySelector('main').focus({ preventScroll: true })
     trackSectionView(page, titles[page], !!previous.current)
     previous.current = page
-    if (page !== 'inicio') {
-      try {
-        localStorage.setItem(progressKey, page)
-      } catch {
-        /* opcional */
-      }
-    }
   }, [page])
   return (
     <>
       <a className="skip-main" href="#contenido" onClick={e=>{e.preventDefault();document.querySelector('main').focus()}}>Saltar al contenido</a>
       <Header page={page} />
+      {asking && (
+        <Profile
+          onClose={() => {
+            const next = asking.page === page ? asking.by : document.querySelector('main')
+            next.focus({ preventScroll: true })
+            setAsking(null)
+          }}
+        />
+      )}
       <main id="contenido" tabIndex="-1" key={page}>
         {page === 'inicio' ? <Home /> : page === 'corazon' ? <HeartLab /> : <Lesson page={page} />}
       </main>
       <footer className="wrap page-footer">
-        <span>ECG en 1 hora · Joaquín Díaz P.<br/>Material docente. Las simulaciones son esquemáticas y no sustituyen una evaluación clínica.</span>
+        <span>
+          {brand} · Joaquín Díaz P.
+          <br />
+          Material docente, no un servicio de urgencia. Las simulaciones son esquemáticas y no
+          sustituyen una evaluación clínica.
+          {typeof window.gtag === 'function' && (
+            <>
+              <br />
+              Google Analytics registra las visitas y, si respondes, tu curso y universidad.{' '}
+              <button
+                onClick={(e) => {
+                  setAsking({ by: e.currentTarget, page })
+                  focusNext('#perfil')
+                }}
+              >
+                Cambiar mis respuestas
+              </button>
+            </>
+          )}
+        </span>
         <span>
           Modelo{' '}
           <a href="https://sketchfab.com/3d-models/heart-764e3bbc71664221bb123eef5c47fee8">
             Heart de rbproduction160
-          </a>{' '}
-          · <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a> · Texturas optimizadas, corte, anatomía interna y animación adaptados
+          </a>
+          &nbsp;· <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a>&nbsp;· Texturas optimizadas, corte, anatomía interna y animación adaptados
         </span>
       </footer>
     </>

@@ -1,0 +1,1037 @@
+/* Arritmias: selector, reproductor sincronizado y comparación. */
+
+/* ---------- Disposición ---------- */
+/* El reproductor y el selector llenan la pantalla. El registro real va debajo, a todo el ancho. */
+.arr-layout {
+  --above: calc(var(--head) + 107px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 330px;
+  gap: var(--gap);
+}
+.arr-layout .rhythm-record {
+  display: contents;
+}
+.arr-layout .rhythm-player:not(.player-large) {
+  grid-area: 1 / 1;
+  min-height: clamp(560px, 100dvh - var(--above) - 14px, 800px);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: white;
+  box-shadow: 0 6px 28px #42203708;
+}
+.rhythm-picker {
+  grid-area: 1 / 2;
+}
+.record-notes {
+  display: grid;
+  gap: 22px;
+}
+.arr-layout .record-notes {
+  grid-column: 1 / -1;
+  padding: var(--pad);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: white;
+  box-shadow: 0 6px 28px #42203708;
+}
+.record-notes h3 {
+  margin: 0 0 10px;
+  font-size: 1.0625rem;
+  letter-spacing: -0.02em;
+}
+.record-notes p {
+  max-width: 78ch;
+  color: var(--text);
+  font-size: 0.96875rem;
+  line-height: 1.58;
+  text-wrap: pretty;
+}
+.record-notes .caption {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+/* El icono de ampliar va junto al título, para no tapar el registro. */
+.originals {
+  position: relative;
+}
+.originals .zoom {
+  --fit: min(690px, 78dvh);
+  position: static;
+  /* Papel milimetrado mientras llega el registro, que después lo cubre entero. */
+  background:
+    linear-gradient(#ba416318 1px, transparent 1px) 0 0 / 22px 22px,
+    linear-gradient(90deg, #ba416318 1px, transparent 1px) 0 0 / 22px 22px,
+    #fffafa;
+}
+.originals .zoom > svg {
+  inset: -9px 0 auto auto;
+}
+@media (min-width: 60.0625em) {
+  .arr-layout .record-notes {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr);
+    gap: 32px;
+  }
+  .arr-layout .below-mechanism:not([hidden]) {
+    grid-column: 1;
+  }
+}
+
+/* ---------- Selector ---------- */
+.rhythm-picker {
+  padding: 18px 18px 8px;
+}
+#rhythm-filters {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.quick-rhythm {
+  display: none;
+}
+.search {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 0 13px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  color: var(--muted);
+}
+.search:focus-within {
+  border-color: transparent;
+  outline: 2px solid var(--focus);
+}
+.search svg {
+  flex-shrink: 0;
+}
+.search input {
+  width: 100%;
+  min-width: 0;
+  height: 42px;
+  color: var(--ink);
+  font-size: 0.9375rem;
+  outline: none;
+}
+.search ::placeholder {
+  color: var(--muted);
+}
+@media (forced-colors: none) {
+  .search ::-webkit-search-cancel-button {
+    appearance: none;
+    width: 18px;
+    height: 18px;
+    background: var(--muted);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+    cursor: pointer;
+  }
+  .search ::-webkit-search-cancel-button:hover {
+    background: var(--red);
+  }
+}
+.guided {
+  margin-top: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.guided > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 38px;
+  color: var(--wine);
+  font-size: 0.90625rem;
+  font-weight: 700;
+  list-style: none;
+}
+.guided > summary::after {
+  scale: 0.85;
+}
+.question {
+  display: grid;
+  grid-template-columns: minmax(76px, min-content) minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 7px;
+}
+.question > span {
+  color: var(--muted);
+  font-size: 0.84375rem;
+  font-weight: 600;
+}
+.question .choices {
+  gap: 5px;
+}
+.question .choices button {
+  flex: 1 1 auto;
+  min-height: 34px;
+  padding: 0 7px;
+  font-size: 0.8125rem;
+}
+.guided .text-link {
+  min-height: 32px;
+  font-size: 0.875rem;
+}
+.result-list {
+  flex: 1;
+  min-height: 170px;
+  margin-inline: -8px;
+  padding: 0 8px 12px;
+  overflow: auto;
+  /* El ritmo enfocado se detiene antes del borde difuminado. */
+  scroll-padding-block: 36px;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #e2b7c6 transparent;
+}
+.result-list :is(h2, h3) {
+  margin: 14px 10px 5px;
+  color: var(--wine);
+  font-size: 0.84375rem;
+  letter-spacing: -0.01em;
+}
+.result-list button {
+  display: block;
+  width: 100%;
+  min-height: 36px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.3;
+  text-align: left;
+  text-wrap: balance;
+  transition:
+    background 0.18s,
+    color 0.18s;
+}
+.result-list button:is(:hover, [aria-pressed='true']) {
+  background: var(--soft);
+  color: var(--wine);
+}
+.result-list button[aria-pressed='true'] {
+  font-weight: 700;
+}
+.result-list p {
+  padding: 18px 10px;
+  color: var(--muted);
+  font-size: 0.90625rem;
+}
+@media (min-width: 60.0625em) {
+  /* La lista no estira la fila: su alto es el del reproductor y se desplaza por dentro. */
+  .arr-layout .rhythm-picker {
+    contain: size;
+  }
+}
+@media (min-width: 60.0625em) and (max-width: 70em) {
+  .arr-layout {
+    grid-template-columns: minmax(0, 1fr) 286px;
+  }
+  .rhythm-picker {
+    padding: 14px 14px 6px;
+  }
+  .question {
+    grid-template-columns: 1fr;
+    gap: 3px;
+  }
+}
+@media (min-width: 46.3125em) and (max-width: 60em) {
+  .arr-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .arr-layout > *,
+  .arr-layout .rhythm-player:not(.player-large) {
+    grid-area: auto;
+  }
+  .arr-layout .rhythm-player:not(.player-large) {
+    min-height: min(720px, 100dvh - 100px);
+  }
+  #rhythm-filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto 1fr;
+    column-gap: 24px;
+  }
+  .rhythm-picker {
+    padding: 16px;
+  }
+  .guided {
+    border: 0;
+  }
+  /* El último ritmo a la vista queda a medias: se nota que la lista sigue. */
+  .result-list {
+    grid-area: 1 / 2 / 3;
+    height: 15.8rem;
+    min-height: 100%;
+  }
+  .result-list > :first-child :is(h2, h3) {
+    margin-top: 0;
+  }
+}
+@media (max-width: 46.25em) {
+  .arr-layout {
+    display: flex;
+    flex-direction: column;
+  }
+  .rhythm-picker {
+    padding: 8px;
+  }
+  .quick-rhythm {
+    display: flex;
+    gap: 8px;
+  }
+  .quick-rhythm select {
+    flex: 1;
+    min-width: 0;
+    min-height: 44px;
+    font-weight: 700;
+  }
+  .quick-rhythm .outline {
+    padding: 0 13px;
+  }
+  #rhythm-filters:not(.filters-open) {
+    display: none;
+  }
+  #rhythm-filters {
+    margin-top: 10px;
+    padding: 0 4px;
+  }
+  .question {
+    grid-template-columns: 78px minmax(0, 1fr);
+  }
+  .question .choices button {
+    min-height: 40px;
+    font-size: 0.875rem;
+  }
+  .result-list {
+    min-height: 0;
+    max-height: 46dvh;
+  }
+  .result-list button {
+    min-height: 42px;
+    font-size: 0.9375rem;
+  }
+}
+
+/* ---------- Reproductor ---------- */
+/* En una columna el corazón, lo que ocurre y el ECG quedan contiguos: teléfono y comparación. */
+.rhythm-player {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  background: white;
+}
+.record-head {
+  grid-row: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+}
+.record-head h2 {
+  margin: 0;
+  font-size: clamp(1.1875rem, 1.7vw, 1.4375rem);
+}
+.type {
+  padding: 5px 11px;
+  border-radius: 40px;
+  background: var(--soft);
+  color: var(--wine);
+  font-size: 0.8125rem;
+  font-weight: 650;
+}
+.rhythm-side {
+  display: contents;
+}
+.flutter-switch {
+  grid-row: 2;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.flutter-switch .segmented button {
+  min-height: 32px;
+  padding-inline: 14px;
+}
+.facts {
+  grid-row: 3;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.facts span {
+  padding: 5px 11px;
+  border-radius: 30px;
+  background: var(--soft);
+  color: var(--wine);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.rhythm-3d {
+  grid-row: 4;
+  position: relative;
+  isolation: isolate;
+  height: clamp(326px, 41dvh, 400px);
+  margin-top: 10px;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--stage);
+}
+.rhythm-3d .heart-canvas {
+  inset: 12px 0 20px;
+}
+/* El esquema trae fondo blanco: al multiplicarlo queda dibujado sobre el escenario. */
+.rhythm-3d .failed .heart-canvas {
+  inset: 38px 62px 22px 14px;
+  filter: none;
+  mix-blend-mode: multiply;
+}
+/* Los iconos van en columna a la derecha, donde no tapan los vasos. */
+.rhythm-3d .heart-tools {
+  inset: 10px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-auto-rows: max-content;
+}
+.rhythm-3d .heart-tools > * {
+  grid-column: 2;
+}
+.rhythm-3d .heart-tools > :first-child {
+  grid-area: 1 / 1;
+  justify-self: start;
+}
+@media (pointer: coarse) {
+  .rhythm-player:not(.player-large) .rhythm-3d {
+    min-height: 346px;
+  }
+  .rhythm-3d .heart-canvas {
+    inset-block-start: 26px;
+  }
+}
+/* Siempre cabe el texto más largo del ritmo: lo que ocurre cambia sin mover el resto. */
+.now {
+  --dot: #b3a6ad;
+  grid-row: 5;
+  display: grid;
+  grid-template-columns: 11px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 10px;
+  min-height: 58px;
+  margin-top: 8px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: #f6f3f5;
+  color: var(--ink);
+  font-size: 0.9375rem;
+  font-weight: 650;
+  line-height: 1.38;
+  transition: background 0.12s;
+}
+.now::before {
+  content: '';
+  height: 11px;
+  border-radius: 50%;
+  background: var(--dot);
+}
+.now > span,
+.now::after {
+  grid-area: 1 / 2;
+  text-wrap: balance;
+}
+.now::after {
+  content: attr(data-longest);
+  visibility: hidden;
+}
+.now.dep {
+  --dot: #0f9f62;
+  background: #ecfaf3;
+  color: #075e3a;
+}
+.now.av {
+  --dot: #e0a100;
+  background: #fff7df;
+  color: #6b4b00;
+}
+.now.rep {
+  --dot: #7c3aed;
+  background: #f3eefe;
+  color: #4c2a8f;
+}
+.now.block {
+  --dot: #d92d20;
+  background: #fff0ee;
+  color: #9b1c13;
+}
+.rhythm-key {
+  grid-row: 7;
+  margin-top: 8px;
+  color: var(--wine);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.side-mechanism {
+  grid-row: 8;
+  display: none;
+  color: var(--text);
+  font-size: 0.90625rem;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+.rhythm-legend {
+  grid-row: 9;
+  gap: 5px 14px;
+  margin-top: 10px;
+}
+.rhythm-legend [hidden] {
+  display: none;
+}
+.rhythm-legend .dep::before {
+  background: #0f9f62;
+}
+.rhythm-legend .av::before {
+  background: #e0a100;
+}
+.rhythm-legend .rep::before {
+  background: #7c3aed;
+}
+.rhythm-legend .block::before {
+  background: #d92d20;
+}
+
+/* El control deslizante comparte escala con el trazado y queda bajo su cursor. */
+.strip-box {
+  --strip: 100%;
+  container: strip / inline-size;
+  grid-row: 6;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  margin-top: 10px;
+}
+.strip-box .playback {
+  gap: 12px;
+  width: var(--strip);
+  margin-bottom: 8px;
+}
+.strip-box .play {
+  width: 42px;
+  min-height: 42px;
+}
+.strip-box .chart-info {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+.strip-box .chart-info strong {
+  display: block;
+  color: var(--ink);
+  font-size: 0.96875rem;
+}
+.rhythm-strip {
+  display: block;
+  width: var(--strip);
+  overflow: hidden;
+  border: 1px solid var(--paper-edge);
+  border-radius: 12px;
+  background: var(--paper);
+  cursor: crosshair;
+  touch-action: pan-y;
+  user-select: none;
+}
+/* Algo más de papel arriba para que el trazado no cruce la etiqueta. */
+.rhythm-strip.crowded {
+  aspect-ratio: 1 / calc(var(--ratio) + 0.012);
+}
+.rhythm-strip.crowded text {
+  translate: 0 -11px;
+}
+.slider.rhythm-scrub {
+  --fill: calc(100% * var(--v));
+  width: calc(var(--strip) + 20px);
+  margin-top: 1px;
+}
+/* La pista mide lo mismo que el trazado. Solo el botón sobresale en los extremos. */
+.rhythm-scrub::-webkit-slider-runnable-track {
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: calc(100% - 22px) 100%;
+}
+.rhythm-scrub::-moz-range-track {
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: calc(100% - 22px) 100%;
+}
+.conduction-label rect {
+  fill: white;
+  stroke: #0f9f62;
+  stroke-width: 2;
+  opacity: 0.94;
+}
+.conduction-label text {
+  fill: #0b6b43;
+  font: 700 22px var(--title);
+  letter-spacing: -0.01em;
+}
+@media (max-width: 46.25em) {
+  .arr-layout .rhythm-player:not(.player-large) {
+    min-height: 0;
+    padding: 14px 14px 12px;
+  }
+  .strip-box .chart-info span {
+    display: none;
+  }
+  .strip-box .playback {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 0 10px;
+  }
+  .strip-box .play,
+  .strip-box .playback select {
+    grid-row: 1 / 3;
+  }
+  .strip-box .chart-info {
+    grid-area: 1 / 2;
+    align-self: end;
+  }
+  .strip-box output {
+    grid-area: 2 / 2;
+    color: var(--muted);
+    font-size: 0.8125rem;
+  }
+  .now {
+    padding-inline: 12px;
+    font-size: 0.875rem;
+  }
+  .rhythm-legend {
+    gap: 5px 10px;
+    font-size: 0.78125rem;
+  }
+  .rhythm-legend span {
+    gap: 5px;
+  }
+}
+
+@media (pointer: coarse) {
+  .question .choices button,
+  .flutter-switch .segmented button {
+    min-height: 40px;
+  }
+  .result-list button {
+    min-height: 42px;
+  }
+}
+
+/* Al angostarse la tira, la etiqueta crece para leerse y el papel le hace sitio arriba. */
+@container strip (max-width: 42rem) {
+  .strip-box .rhythm-strip {
+    aspect-ratio: 1 / calc(var(--ratio) + 0.028);
+  }
+  .strip-box .rhythm-strip text {
+    font-size: 24px;
+    translate: 1px -14px;
+  }
+}
+@container strip (max-width: 28rem) {
+  .strip-box .rhythm-strip {
+    aspect-ratio: 1 / calc(var(--ratio) + 0.034);
+  }
+  .strip-box .rhythm-strip text {
+    font-size: 36px;
+    translate: 3px -18px;
+  }
+}
+@container strip (max-width: 17.5rem) {
+  .strip-box .rhythm-strip {
+    aspect-ratio: 1 / calc(var(--ratio) + 0.05);
+  }
+  .strip-box .rhythm-strip text {
+    font-size: 44px;
+    translate: 3px -21px;
+  }
+}
+
+/* Dos columnas: corazón a sangre y, al lado, lo que se observa. */
+@media (min-width: 46.3125em) {
+  .rhythm-player:not(.compact) {
+    grid-template-columns: minmax(0, 1.14fr) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+  .rhythm-player:not(.compact) .record-head {
+    grid-area: 1 / 2;
+    padding: 20px 22px 0;
+  }
+  .rhythm-player:not(.compact) .rhythm-3d {
+    grid-area: 1 / 1 / 3;
+    height: auto;
+    min-height: 322px;
+    margin: 0;
+    border-radius: 0;
+  }
+  .rhythm-player:not(.compact) .rhythm-side {
+    grid-area: 2 / 2;
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+    padding: 12px 22px 16px;
+  }
+  .rhythm-player:not(.compact) .rhythm-side > * {
+    margin: 0;
+  }
+  .rhythm-player:not(.compact) .rhythm-side > .rhythm-legend {
+    margin-top: auto;
+  }
+  .rhythm-player:not(.compact) .strip-box {
+    grid-area: 3 / 1 / 4 / 3;
+    margin: 0;
+    padding: 12px 20px 8px;
+  }
+}
+/* El mecanismo se lee junto al corazón. En una tableta horizontal no cabe y va con el registro real. */
+@media (min-width: 68.8125em) and (min-height: 30.0625em), (min-width: 46.3125em) and (min-height: 62.5em) {
+  .rhythm-player:not(.compact) .side-mechanism {
+    display: block;
+  }
+  .arr-layout .below-mechanism {
+    display: none;
+  }
+  .arr-layout .record-notes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (min-width: 46.3125em) and (max-height: 53.125em) {
+  .arr-layout {
+    --above: calc(var(--head) + 90px);
+  }
+  .rhythm-player:not(.compact) .record-head {
+    padding-top: 15px;
+  }
+  .rhythm-player:not(.compact) .rhythm-side {
+    gap: 9px;
+    padding-block: 10px 12px;
+  }
+  .rhythm-player:not(.compact) .strip-box {
+    padding: 10px 18px 5px;
+  }
+  .rhythm-picker {
+    padding-top: 14px;
+  }
+}
+/* En un portátil el corazón conserva su tamaño y cede margen al texto, así la tira sigue a la vista. */
+@media (min-width: 68.8125em) and (min-height: 30.0625em) and (max-height: 53.125em) {
+  .rhythm-player:not(.compact, .player-large) {
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr);
+  }
+  .rhythm-player:not(.compact, .player-large) .heart-render:not(.failed) .heart-canvas {
+    inset-inline: 14px -14px;
+  }
+  .rhythm-player:not(.compact, .player-large) .heart-tools > .outline {
+    padding-inline: 11px;
+    font-size: 0.8125rem;
+  }
+  .rhythm-player:not(.compact, .player-large) .side-mechanism {
+    font-size: 0.84375rem;
+    line-height: 1.45;
+  }
+  .rhythm-player:not(.compact, .player-large) .now {
+    min-height: 50px;
+    padding-block: 5px;
+    font-size: 0.875rem;
+  }
+}
+/* En los portátiles más bajos cede algo de alto para que el trazado entre en la pantalla. */
+@media (min-width: 68.8125em) and (min-height: 30.0625em) and (max-height: 43.75em) {
+  .arr-layout .rhythm-player:not(.player-large) {
+    min-height: 526px;
+  }
+  .rhythm-player:not(.compact, .player-large) .rhythm-3d {
+    min-height: 286px;
+  }
+  .rhythm-player:not(.compact, .player-large) .record-head {
+    padding-top: 12px;
+  }
+  .rhythm-player:not(.compact, .player-large) .rhythm-side {
+    gap: 7px;
+    padding-block: 8px 10px;
+  }
+}
+/* Sin sitio para el mecanismo: arriba, qué ritmo es; abajo, junto al ECG, lo que ocurre. */
+@media (min-width: 46.3125em) and (max-width: 68.75em) and (min-height: 30.0625em) and (max-height: 62.4375em) {
+  .rhythm-player:not(.compact, .player-large) .rhythm-side > .now {
+    margin-top: auto;
+  }
+  .rhythm-player:not(.compact, .player-large) .rhythm-side > .rhythm-legend {
+    margin-top: 0;
+  }
+}
+
+/* ---------- Comparación ---------- */
+/* Ambos ritmos comparten filas, así cada elemento queda a la altura de su par. */
+.two-records {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(12, auto);
+  column-gap: var(--gap);
+}
+.two-records > .sheet,
+.two-records .rhythm-record,
+.two-records .rhythm-player.compact,
+.two-records .record-notes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: subgrid;
+  row-gap: 0;
+}
+.two-records > .sheet {
+  grid-row: 1 / 13;
+}
+.two-records > .sheet > select {
+  width: 100%;
+  min-height: 46px;
+  margin-bottom: 16px;
+}
+.two-records .rhythm-record {
+  grid-row: 2 / 13;
+}
+.two-records .rhythm-player {
+  grid-row: 1 / 10;
+}
+.two-records .record-notes {
+  grid-row: 10 / 12;
+}
+.two-records .record-notes > * {
+  margin-top: 22px;
+}
+.two-records .rhythm-3d {
+  height: clamp(326px, 100dvh - 500px, 470px);
+}
+.two-records .record-notes .zoom {
+  --fit: 340px;
+}
+@media (min-width: 46.3125em) and (max-width: 60em) {
+  .two-records > .sheet {
+    padding: 14px;
+  }
+}
+/* En columnas angostas los controles van como en el teléfono y la calibración, en su propia línea. */
+@media (min-width: 46.3125em) {
+  @container strip (max-width: 28rem) {
+    .compact .playback {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      gap: 0 10px;
+    }
+    .compact .chart-info {
+      display: contents;
+    }
+    .compact .chart-info strong {
+      grid-area: 1 / 2;
+      align-self: end;
+    }
+    .compact .chart-info span {
+      grid-area: 3 / 1 / auto / -1;
+      margin-top: 7px;
+      font-size: 0.8125rem;
+    }
+    .compact .playback output {
+      grid-area: 2 / 2;
+      color: var(--muted);
+      font-size: 0.8125rem;
+    }
+    .compact :is(.play, .playback select) {
+      grid-row: 1 / 3;
+    }
+  }
+}
+/* En el teléfono los dos ritmos se alternan deslizando, siempre a la misma altura. */
+@media (max-width: 46.25em) {
+  .two-records {
+    grid-template-columns: repeat(2, calc(100% - 26px));
+    margin-inline: calc(-1 * var(--gutter));
+    padding-inline: var(--gutter);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-padding-inline: var(--gutter);
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+  .two-records > .sheet {
+    padding: 14px 16px;
+    scroll-snap-align: start;
+  }
+}
+
+/* ---------- Pantalla completa ---------- */
+.player-large {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  align-content: start;
+  padding: calc(10px + env(safe-area-inset-top)) 14px calc(12px + env(safe-area-inset-bottom));
+  overflow: auto;
+  background: #fffdfd;
+}
+.player-large .rhythm-3d {
+  height: max(286px, 100dvh - 376px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+}
+.player-large .side-mechanism {
+  display: block;
+  margin-top: 10px;
+}
+@media (min-width: 46.3125em) {
+  .rhythm-player.player-large {
+    grid-template-columns: minmax(0, 1.65fr) minmax(330px, 1fr);
+    align-content: stretch;
+    padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .rhythm-player.player-large .rhythm-3d {
+    min-height: 0;
+  }
+  .rhythm-player.player-large .record-head,
+  .rhythm-player.player-large .rhythm-side {
+    padding-inline: 28px;
+  }
+  .rhythm-player.player-large .record-head h2 {
+    font-size: 1.625rem;
+  }
+  .rhythm-player.player-large .side-mechanism {
+    margin: 0;
+    font-size: 0.96875rem;
+  }
+  .rhythm-player.player-large .strip-box {
+    --strip: min(100%, 25dvh / var(--ratio));
+    padding: 12px 28px 10px;
+    border-top: 1px solid var(--line);
+  }
+}
+/* Se sale desde la esquina, como en el corazón 3D y en el registro ampliado. En un teléfono
+   apaisado esa esquina es del ECG: el botón sigue con los demás, junto al corazón. */
+@media (min-height: 30.0625em) {
+  .player-large .record-head {
+    min-height: 44px;
+    padding-right: 54px;
+  }
+  .player-large .heart-tools > :last-child {
+    position: fixed;
+    top: calc(10px + env(safe-area-inset-top));
+    right: calc(14px + env(safe-area-inset-right));
+  }
+}
+@media (min-width: 46.3125em) and (min-height: 30.0625em) {
+  .rhythm-player.player-large .record-head {
+    padding-right: 84px;
+  }
+  .player-large .heart-tools > :last-child {
+    top: calc(14px + env(safe-area-inset-top));
+    right: calc(20px + env(safe-area-inset-right));
+  }
+}
+/* En el teléfono la vista se desplaza: el nombre y la salida la acompañan. */
+@media (max-width: 46.25em) and (min-height: 30.0625em) {
+  .player-large {
+    display: flex;
+    flex-direction: column;
+    padding-top: 0;
+  }
+  .player-large > *,
+  .player-large .rhythm-side > * {
+    flex: none;
+  }
+  .player-large .record-head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    min-height: calc(62px + env(safe-area-inset-top));
+    margin: 0 -14px -8px;
+    padding: calc(10px + env(safe-area-inset-top)) 68px 8px 14px;
+    background: #fffdfd;
+  }
+  .player-large .heart-tools > :last-child {
+    z-index: 2;
+  }
+  .player-large .rhythm-3d {
+    order: 1;
+    isolation: auto;
+  }
+  .player-large .now {
+    order: 2;
+  }
+  .player-large .strip-box {
+    order: 3;
+  }
+  .player-large :is(.rhythm-key, .side-mechanism, .rhythm-legend) {
+    order: 4;
+  }
+}
+/* Teléfono en horizontal: el corazón se queda a la vista a un lado y el ECG va al otro. */
+@media (min-width: 35em) and (max-height: 30em) {
+  :is(.arr-layout, .two-records) .rhythm-player:not(.compact) {
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+    padding: 0;
+  }
+  .arr-layout .rhythm-player:not(.compact, .player-large) {
+    overflow: clip;
+  }
+  .rhythm-player:not(.compact) .record-head {
+    grid-area: 1 / 2;
+    padding: 12px 16px 0;
+  }
+  .rhythm-player:not(.compact) .record-head h2 {
+    font-size: 1.125rem;
+  }
+  .rhythm-player:not(.compact) .rhythm-3d {
+    position: sticky;
+    top: 0;
+    grid-area: 1 / 1 / 4;
+    height: 100dvh;
+    min-height: 0;
+    margin: 0;
+    border-radius: 0;
+  }
+  .rhythm-player:not(.compact) .rhythm-side {
+    grid-area: 3 / 2;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    padding: 6px 16px 14px;
+  }
+  .rhythm-player:not(.compact) .rhythm-side > * {
+    margin: 0;
+  }
+  .rhythm-player:not(.compact) .strip-box {
+    --strip: 100%;
+    grid-area: 2 / 2;
+    margin: 0;
+    padding: 8px 16px 0;
+    border: 0;
+  }
+}
+/* La calibración va en su propia línea, bajo los controles. */
+@media (min-width: 46.3125em) and (max-height: 30em) {
+  .rhythm-player:not(.compact) .playback {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    gap: 5px 10px;
+  }
+  .rhythm-player:not(.compact) .chart-info {
+    display: contents;
+  }
+  .rhythm-player:not(.compact) .chart-info span {
+    grid-area: 2 / 1 / auto / -1;
+    color: var(--muted);
+    font-size: 0.8125rem;
+  }
+}

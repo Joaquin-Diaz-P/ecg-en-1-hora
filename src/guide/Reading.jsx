@@ -1,5 +1,5 @@
-import { useState } from 'react'
 import { ArrowRight } from 'lucide-react'
+import useEntry from '../useEntry'
 import { Grid, Heading } from './Shared'
 import { leadPath } from './leads'
 const order = [
@@ -25,12 +25,12 @@ function Example({ step }) {
   const color = '#b01647'
   return (
     <svg
-      viewBox="0 0 960 552"
-      className="chart"
+      viewBox="0 -12 960 564"
+      className="chart leads-chart"
       role="img"
       aria-label="Ejemplo esquemático de doce derivaciones con tira larga en DII"
     >
-      <Grid size={4} />
+      <Grid size={4} top={-12} />
       {leads.concat('DII').map((name, i) => {
         const long = i === 12
         const focus =
@@ -47,7 +47,7 @@ function Example({ step }) {
             key={i}
             transform={'translate(' + (i % 4) * 240 + ' ' + (Math.floor(i / 4) * 138 + 86) + ')'}
           >
-            <text x="10" y="-57" fill={focus ? color : '#493341'} fontSize="18" fontWeight="700">
+            <text x="10" y="-62" fill={focus ? color : '#493341'} fontSize="18" fontWeight="700">
               {name}
             </text>
             {Array.from({ length: count }, (_, j) => (
@@ -83,7 +83,7 @@ function Example({ step }) {
   )
 }
 export default function Reading() {
-  const [step, set] = useState(0)
+  const [step, set] = useEntry('step', 0)
   return (
     <>
       <Heading title="Cómo leer un ECG">
@@ -131,11 +131,11 @@ export default function Reading() {
       <details className="fold">
         <summary>Mnemotecnia · FREE RICH</summary>
         <p>
-          <strong>F</strong>recuencia · <strong>R</strong>itmo · <strong>E</strong>je
+          <strong>F</strong>recuencia&nbsp;· <strong>R</strong>itmo&nbsp;· <strong>E</strong>je
         </p>
         <p>
-          <strong>R</strong>itmo (generación) · <strong>I</strong>squemia · <strong>C</strong>onducción ·{' '}
-          <strong>H</strong>ipertrofia
+          <strong>R</strong>itmo (generación)&nbsp;· <strong>I</strong>squemia&nbsp;·{' '}
+          <strong>C</strong>onducción&nbsp;· <strong>H</strong>ipertrofia
         </p>
         <p>
           Recordar que además de esto, debemos reconocer otras patologías como arritmias, pericarditis,

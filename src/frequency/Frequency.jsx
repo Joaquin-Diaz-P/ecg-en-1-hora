@@ -1,6 +1,8 @@
 import { AnalysisSteps, Heading } from '../guide/Shared'
 import { useState } from 'react'
 import { Check, Shuffle, RotateCcw, MoveHorizontal } from 'lucide-react'
+import Slider from '../Slider'
+import useScrub from '../useScrub'
 import { stripPath } from '../signal'
 import { regularStrip, irregularStrip, minRate, maxRate, stops } from './measure'
 const fmt = (n) => Number(n.toFixed(2)).toLocaleString('es-CL')
@@ -13,11 +15,11 @@ function Paper({ strip, pair, onMove, selected, mark, small }) {
   const baseline = rr ? 204 : 150
   const path = stripPath(times, duration, width, baseline, step * 10, rr ? Math.min(1, rr / 0.57) : 1)
   const left = rr ? times[pair] * unit : 0
-  function drag(e) {
+  const scrub = useScrub((e) => {
     const rect = e.currentTarget.getBoundingClientRect()
     const t = (duration * (e.clientX - rect.left)) / rect.width
     onMove(Math.max(0, Math.min(times.length - 2, Math.floor((t - times[0]) / rr))))
-  }
+  })
   return (
     <div className="paper-scroll">
       <div className={'trace' + (rr ? ' regular' : ' irregular')}>
@@ -25,15 +27,7 @@ function Paper({ strip, pair, onMove, selected, mark, small }) {
           viewBox="0 0 960 264"
           aria-label="Trazado de práctica"
           role="img"
-          onPointerDown={(e) => {
-            if (rr) {
-              e.currentTarget.setPointerCapture(e.pointerId)
-              drag(e)
-            }
-          }}
-          onPointerMove={(e) => {
-            if (rr && e.currentTarget.hasPointerCapture(e.pointerId)) drag(e)
-          }}
+          {...(rr && scrub)}
         >
           <defs>
             <pattern id="mm" width={step} height={step} patternUnits="userSpaceOnUse">
@@ -94,7 +88,7 @@ function Paper({ strip, pair, onMove, selected, mark, small }) {
                 fill="none"
               />
               {[0, rr * unit].map((x) => (
-                <g key={x}>
+                <g key={x} className={rr * unit < 170 ? 'tight' : undefined}>
                   <circle cx={x} cy="47" r="5" fill="currentColor" />
                   <text
                     x={x}
@@ -108,17 +102,26 @@ function Paper({ strip, pair, onMove, selected, mark, small }) {
                   </text>
                 </g>
               ))}
-              <rect x={(rr * unit) / 2 - 40} y="30" width="80" height="34" rx="17" fill="currentColor" />
-              <text
-                x={(rr * unit) / 2}
-                y="52"
-                textAnchor="middle"
-                fontSize="15"
-                fill="white"
-                fontWeight="700"
-              >
-                {Math.round(rr * 1000)} ms
-              </text>
+              <g className="rule-tag">
+                <rect
+                  x={(rr * unit) / 2 - 40}
+                  y="30"
+                  width="80"
+                  height="34"
+                  rx="17"
+                  fill="currentColor"
+                />
+                <text
+                  x={(rr * unit) / 2}
+                  y="52"
+                  textAnchor="middle"
+                  fontSize="15"
+                  fill="white"
+                  fontWeight="700"
+                >
+                  {Math.round(rr * 1000)} ms
+                </text>
+              </g>
             </g>
           )}
           <path
@@ -133,7 +136,7 @@ function Paper({ strip, pair, onMove, selected, mark, small }) {
               {Array.from({ length: duration + 1 }, (_, i) => (
                 <text
                   key={i}
-                  x={i * unit}
+                  x={i === 0 ? 10 : i === duration ? width - 10 : i * unit}
                   y="245"
                   textAnchor={i === 0 ? 'start' : i === duration ? 'end' : 'middle'}
                 >
@@ -144,15 +147,17 @@ function Paper({ strip, pair, onMove, selected, mark, small }) {
           )}
         </svg>
         {rr ? (
-          <input
-            type="range"
-            className="sr-only"
-            min="0"
-            max={times.length - 2}
-            value={pair}
-            onChange={(e) => onMove(+e.target.value)}
-            aria-label="Desplazar regla entre ondas R"
-          />
+          times.length > 2 && (
+            <input
+              type="range"
+              className="sr-only"
+              min="0"
+              max={times.length - 2}
+              value={pair}
+              onChange={(e) => onMove(+e.target.value)}
+              aria-label="Desplazar regla entre ondas R"
+            />
+          )
         ) : (
           times.map((t, i) => (
             <button
@@ -186,7 +191,7 @@ function Regular({ rate, setRate }) {
             ? 'Desliza la regla entre dos ondas R consecutivas.'
             : 'Mide la distancia entre las dos ondas R.'}
         </p>
-        <span>25 mm/s · 10 mm/mV</span>
+        <span>25&nbsp;mm/s · 10&nbsp;mm/mV</span>
       </div>
       <Paper
         strip={strip}
@@ -199,12 +204,10 @@ function Regular({ rate, setRate }) {
           Frecuencia <strong>{rate} lpm</strong>
         </label>
         <div className="rate-control">
-          <input
-            type="range"
+          <Slider
             id="rate"
             min={minRate}
             max={maxRate}
-            step="1"
             value={rate}
             aria-valuetext={rate + ' lpm'}
             onChange={(e) => setRate(+e.target.value)}
@@ -246,7 +249,7 @@ function Regular({ rate, setRate }) {
           ['Cuadritos pequeños', 1500, 25],
         ].map(([name, div, n]) => (
           <button key={name} aria-pressed={small === (n === 25)} onClick={() => setSmall(n === 25)}>
-            <span>{name} entre R y R</span>
+            <span>{name} entre&nbsp;R&nbsp;y&nbsp;R</span>
             <p>
               {div} ÷ {fmt(rr * n)} {Math.abs(rr * n - +(rr * n).toFixed(2)) < 1e-8 ? '=' : '≈'}{' '}
               <strong>{rate} lpm</strong>
@@ -273,7 +276,7 @@ function Irregular({ seed, duration, setDuration }) {
     <>
       <div className="between instructions">
         <p>Marca cada QRS en la tira para contar las ondas R.</p>
-        <div className="segmented">
+        <div className="segmented" role="group" aria-label="Duración de la tira">
           {[6, 10].map((d) => (
             <button key={d} aria-pressed={duration === d} onClick={() => setDuration(d)}>
               {d} s
@@ -291,7 +294,14 @@ function Irregular({ seed, duration, setDuration }) {
           QRS · {duration * 5} cuadrados grandes
         </p>
         <div className="count-actions">
-          <button disabled={selected.size === total} onClick={() => select(new Set(strip.times.keys()))}>
+          <button
+            disabled={selected.size === total}
+            onClick={(e) => {
+              // Este botón se desactiva: el foco pasa a «Reiniciar».
+              e.currentTarget.nextElementSibling.focus()
+              select(new Set(strip.times.keys()))
+            }}
+          >
             <Check size={16} />
             Seleccionar todo
           </button>
@@ -316,7 +326,7 @@ function Irregular({ seed, duration, setDuration }) {
             {selected.size === total ? (
               <strong>≈ {total * multiplier} lpm</strong>
             ) : (
-              'Completa el conteo'
+              <span>Completa el conteo</span>
             )}
           </p>
         </div>
@@ -340,7 +350,7 @@ export default function Frequency() {
     else setSeed((seed + 1 + Math.floor(Math.random() * 12)) % 13)
   }
   return (
-    <section className="frequency">
+    <section>
       <Heading
         title="Análisis inicial"
         action={
@@ -352,10 +362,10 @@ export default function Frequency() {
       >
         Calcula la frecuencia cardíaca en un ritmo regular o irregular.
       </Heading>
-      <div className="study-split work rate-work">
+      <div className="study-split work">
         <AnalysisSteps active={1} />
         <div className="freq-panel">
-          <div className="segmented">
+          <div className="segmented" role="group" aria-label="Ritmo">
             {['Regular', 'Irregular'].map((name, i) => (
               <button key={name} aria-pressed={regular === !i} onClick={() => change(!i)}>
                 {name}
@@ -376,13 +386,13 @@ export default function Frequency() {
         <section className="sheet study-text">
           <h2>Frecuencia cardíaca</h2>
           <p>
-            Trazado de práctica · 25 mm/s · 10 mm/mV. En el ECG completo de 12 derivaciones también
-            puedes usar una tira de 10 segundos.
+            Trazado de práctica · 25&nbsp;mm/s · 10&nbsp;mm/mV. En el ECG completo de 12 derivaciones también
+            puedes usar una tira de 10&nbsp;segundos.
           </p>
           <p className="measure-note">
             {regular
               ? 'Cambia los lpm o elige cuántos cuadrados grandes quieres ver entre dos ondas R.'
-              : 'Prueba con 6 o 10 segundos. Marca cada QRS o selecciónalos todos para ver el cálculo.'}
+              : 'Prueba con 6 o 10\u00a0segundos. Marca cada QRS o selecciónalos todos para ver el cálculo.'}
           </p>
         </section>
       </div>

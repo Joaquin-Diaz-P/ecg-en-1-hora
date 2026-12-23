@@ -1,4 +1,4 @@
-# ECG en 1 hora · Guía de revisión
+# SOS ECG · Guía de revisión
 
 La guía está pensada para estudiantes desde cuarto de Medicina, internos y residentes de primer año que se inician en ECG. Se priorizó la lectura en computador y tablet. En teléfono, el índice se abre desde la cabecera y la explicación de cada onda aparece bajo el trazado.
 

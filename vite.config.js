@@ -11,6 +11,7 @@ function lessonAssets() {
     generateBundle(_, bundle) {
       const files = new Set([
         'mark.svg',
+        'apple-touch-icon.png',
         'heart.webp',
         'og-image.png',
         'font-licenses.txt',
@@ -35,8 +36,41 @@ function lessonAssets() {
   }
 }
 
+// Adelantar las fuentes de todas las páginas y, solo en la portada, la imagen del corazón y
+// la letra del título. Van antes de los estilos, que de otro modo retrasarían el script.
+function preloads() {
+  let base
+  return {
+    name: 'preloads',
+    apply: 'build',
+    configResolved(config) {
+      base = config.base
+    },
+    transformIndexHtml: {
+      order: 'post',
+      handler(html, { bundle }) {
+        const file = (name) => base + Object.keys(bundle).find((path) => path.includes(name))
+        const fonts = ['dm-sans', 'manrope'].map(
+          (name) =>
+            `<link rel="preload" as="font" type="font/woff2" crossorigin href="${file(name)}" />`,
+        )
+        const home = [
+          { as: 'image', href: base + 'heart.webp' },
+          { as: 'font', type: 'font/woff2', crossOrigin: '', href: file('newsreader') },
+        ]
+        const script = `<script>
+      if (/^(#inicio)?$/.test(location.hash))
+        for (const file of ${JSON.stringify(home)})
+          document.head.append(Object.assign(document.createElement('link'), { rel: 'preload', ...file }))
+    </script>`
+        return html.replace('<title>', () => [...fonts, script, '<title>'].join('\n    '))
+      },
+    },
+  }
+}
+
 export default defineConfig({
   base: '/ecg-en-1-hora/',
   build: { copyPublicDir: false },
-  plugins: [react(), lessonAssets()],
+  plugins: [react(), lessonAssets(), preloads()],
 })

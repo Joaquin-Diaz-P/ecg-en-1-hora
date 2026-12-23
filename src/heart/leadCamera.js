@@ -18,6 +18,12 @@ export function direction(lead) {
   return [Math.sin(a), [0.12, 0.12, 0, -0.12, -0.12, -0.12][i], Math.cos(a)]
 }
 
+export function recenter(controls) {
+  if (!controls) return
+  cancelAnimationFrame(controls.flight)
+  controls.reset()
+}
+
 export function orient(controls, lead) {
   if (!controls) return
   const p = controls.object.position

@@ -26,7 +26,7 @@ export function AxisTable() {
             <tr>
               <td>+</td>
               <td>-</td>
-              <td>Normal (0° a -30°) o desviación Izq ***</td>
+              <td>Normal (0° a -30°) o desviación Izq&nbsp;***</td>
               <td>HBIA (↑↓↓) (D1+, D2-, D3- respectivamente)</td>
             </tr>
             <tr>

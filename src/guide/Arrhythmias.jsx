@@ -1,9 +1,10 @@
-import { useState } from 'react'
-import { Search, Columns2 } from 'lucide-react'
+import { useId, useState } from 'react'
+import { Search, Columns2, X } from 'lucide-react'
 import { Heading, Zoom } from './Shared'
 import { arrhythmiaGroups } from './rhythmData'
 import ReferenceNotes from './ReferenceNotes'
 import { trackAnalyticsEvent } from '../analytics'
+import useEntry from '../useEntry'
 import RhythmPlayer from '../rhythm/RhythmPlayer'
 import { rhythmFacts } from '../rhythm/engine'
 const clean = (text) =>
@@ -12,7 +13,8 @@ const clean = (text) =>
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
 const entries = arrhythmiaGroups.flatMap((g) => g.items)
-const optionName = (x) => x.name + (escapes[x.id] ? ' · ' + escapes[x.id] : '')
+const optionName = (x) =>
+  x.name.replace(/AV (?=\S+$)/, 'AV\u00a0') + (escapes[x.id] ? '\u00a0· ' + escapes[x.id] : '')
 
 // Preguntas de la búsqueda guiada: lo que se mira primero en un trazado.
 const questions = [
@@ -50,19 +52,22 @@ const escapes = {
 const facts = (x) => ({ ...rhythmFacts(x.id), type: x.type })
 
 function Record({ item, compact, ratio = 4 }) {
+  const id = useId()
   return (
-    <article className="rhythm-record">
-      <div className="between">
-        <h2>{item.name}</h2>
-        {escapes[item.id] && <span className="type">{escapes[item.id]}</span>}
-      </div>
-      <RhythmPlayer item={item} compact={compact} initialRatio={ratio} />
-      <div className="below-mechanism">
-        <h3>Mecanismo</h3>
-        <p className="compact-desc">{item.desc}</p>
-      </div>
-      <div className="originals">
-        <div>
+    <article className="rhythm-record" aria-labelledby={id}>
+      <RhythmPlayer
+        item={item}
+        note={escapes[item.id]}
+        titleId={id}
+        compact={compact}
+        initialRatio={ratio}
+      />
+      <div className="record-notes">
+        <div className="below-mechanism">
+          <h3>Mecanismo</h3>
+          <p>{item.desc}</p>
+        </div>
+        <div className="originals">
           <h3>ECG representativo</h3>
           {item.id === 'flutter-auricular' && (
             <p className="caption">
@@ -77,7 +82,9 @@ function Record({ item, compact, ratio = 4 }) {
             </p>
           )}
           <Zoom
+            key={item.id}
             src={item.stripImage}
+            size={item.stripSize}
             alt={(escapes[item.id] ? 'Tira compartida · ' : 'ECG de ') + item.name}
           />
         </div>
@@ -86,7 +93,8 @@ function Record({ item, compact, ratio = 4 }) {
   )
 }
 export default function Arrhythmias() {
-  const [item, set] = useState(entries[0])
+  const [id, set] = useEntry('rhythm', entries[0].id)
+  const item = entries.find((x) => x.id === id) ?? entries[0]
   const [compare, compareWith] = useState(null)
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [query, search] = useState('')
@@ -107,8 +115,8 @@ export default function Arrhythmias() {
     .filter((group) => group.items.length)
   function choose(next, group) {
     if (compare?.id === next.id) compareWith(item)
-    set(next)
-    if (!compare && window.matchMedia('(max-width:740px)').matches) {
+    set(next.id)
+    if (!compare && window.matchMedia('(max-width: 46.25em)').matches) {
       setFiltersOpen(false)
       requestAnimationFrame(() =>
         document.querySelector('.rhythm-picker')?.scrollIntoView({ block: 'start' }),
@@ -190,7 +198,7 @@ export default function Arrhythmias() {
                 aria-controls="rhythm-filters"
                 onClick={() => setFiltersOpen(!filtersOpen)}
               >
-                <Search size={16} />
+                {filtersOpen ? <X size={16} /> : <Search size={16} />}
                 {filtersOpen ? 'Cerrar' : 'Filtrar'}
               </button>
             </div>
@@ -226,7 +234,13 @@ export default function Arrhythmias() {
                   </div>
                 ))}
                 {Object.values(answers).some(Boolean) && (
-                  <button className="text-link" onClick={() => answer({})}>
+                  <button
+                    className="text-link"
+                    onClick={(e) => {
+                      e.currentTarget.closest('details').querySelector('summary').focus()
+                      answer({})
+                    }}
+                  >
                     Quitar filtros
                   </button>
                 )}
@@ -234,7 +248,7 @@ export default function Arrhythmias() {
               <div className="result-list">
                 {available.map((g) => (
                   <div key={g.title}>
-                    <h3>{g.title}</h3>
+                    <h2>{g.title}</h2>
                     {g.items.map((x) => (
                       <button
                         key={x.id}
@@ -246,13 +260,11 @@ export default function Arrhythmias() {
                     ))}
                   </div>
                 ))}
-                {!available.length && <p>No hay coincidencias.</p>}
+                <div role="status">{!available.length && <p>No hay coincidencias.</p>}</div>
               </div>
             </div>
           </aside>
-          <div className="sheet selected-rhythm">
-            <Record item={item} ratio={answers.speed === 'rápida' ? 2 : 4} />
-          </div>
+          <Record item={item} ratio={answers.speed === 'rápida' ? 2 : 4} />
         </div>
       )}
       <details className="fold">

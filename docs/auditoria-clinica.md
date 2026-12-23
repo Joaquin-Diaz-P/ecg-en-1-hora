@@ -1,4 +1,4 @@
-# ECG en 1 hora · Auditoría clínica y docente
+# SOS ECG · Auditoría clínica y docente
 
 **Estado al 17-12-2026.** El autor aprobó las 20 propuestas y se incorporaron a los apuntes con su mismo estilo. Los puntos de «Coherencia del recorrido» siguen como observaciones. Se revisaron la portada y ayuda, las siete etapas de lectura, los tres módulos de análisis, el explorador de ondas y sus variantes, el corazón y las derivaciones, las cinco vistas de cardiopatía isquémica, las 20 fichas de ritmo y sus claves de reconocimiento. Se compararon 19 imágenes de ECG distintas con los ejemplos generados.
 

@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import {
   CatmullRomCurve3,
   DoubleSide,
@@ -70,6 +70,7 @@ function vessel(geometry, index) {
 }
 export default function Coronary({ geometry, index }) {
   const tube = useMemo(() => vessel(geometry, index), [geometry, index])
+  useEffect(() => () => tube.dispose(), [tube])
   return (
     <mesh geometry={tube}>
       <meshBasicMaterial color="#fff4b7" toneMapped={false} />

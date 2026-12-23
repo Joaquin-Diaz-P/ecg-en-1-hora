@@ -1,60 +1,91 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { advanceGuide } from './guidance'
 import { cycle } from '../signal'
 
-// length permite reutilizar el reloj en ritmos de varios segundos.
+const calm = window.matchMedia('(prefers-reduced-motion: reduce)')
+
+// El instante vive fuera del estado de React. El modelo 3D y el cursor lo leen en
+// cada cuadro y cada texto se actualiza solo cuando cambia lo que muestra.
+function createClock(now) {
+  const readers = new Set()
+  return {
+    get now() {
+      return now
+    },
+    set(t) {
+      now = t
+      for (const read of readers) read()
+    },
+    subscribe(read) {
+      readers.add(read)
+      return () => readers.delete(read)
+    },
+  }
+}
+export function useClock(clock, read = (t) => t) {
+  return useSyncExternalStore(clock.subscribe, () => read(clock.now))
+}
+
+// length permite reutilizar el reloj en ritmos de varios segundos. view se asigna al
+// elemento que contiene la simulación, para no animar lo que no se ve.
 export default function useCycle(
-  initial,
-  length = cycle,
-  autoplay = initial == null,
-  pace = 1,
-  identity,
+  initial = 0.26,
+  { length = cycle, autoplay = false, pace = 1, identity } = {},
 ) {
-  const [time, setTime] = useState(initial ?? 0.26)
-  const [playing, setPlaying] = useState(
-    () => autoplay && !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-  )
+  const [clock, setClock] = useState(() => createClock(initial))
+  const [playing, setPlaying] = useState(autoplay && !calm.matches)
   const [repeat, setRepeat] = useState(null)
   const [speed, setSpeed] = useState(pace)
   const [previous, setPrevious] = useState(identity)
+  const view = useRef(null)
   if (identity !== previous) {
     setPrevious(identity)
     setSpeed(pace)
-    setTime(initial ?? 0.26)
+    setClock(createClock(initial))
   }
   useEffect(() => {
+    const stop = () => calm.matches && setPlaying(false)
+    calm.addEventListener('change', stop)
+    return () => calm.removeEventListener('change', stop)
+  }, [])
+  useEffect(() => {
     if (!playing) return
-    let start = performance.now(),
-      id
+    let last, id
     function tick(now) {
-      const delta = (now - start) / 1000
-      if (delta >= 0.016) {
-        if (!document.hidden)
-          setTime((t) => {
-            // En repetición cada tramo dura dos segundos, incluso el septal.
-            const step = Math.min(delta, 0.08)
-            if (repeat) {
-              const [from, to] = repeat
-              return from + ((t - from + (step * (to - from)) / 2) % (to - from))
-            }
-            if (speed === 'guide') return advanceGuide(t, step)
-            return (t + step * speed) % length
-          })
-        start = now
-      }
       id = requestAnimationFrame(tick)
+      const delta = (now - last) / 1000
+      // Hasta 60 cuadros por segundo. Detrás de una vista ampliada la simulación espera.
+      if (delta < 0.012 || view.current.closest('[inert]')) return
+      last = now
+      const step = Math.min(delta, 0.08),
+        t = clock.now
+      // En repetición cada tramo dura dos segundos, incluso el septal.
+      if (repeat) {
+        const [from, to] = repeat
+        clock.set(from + ((t - from + (step * (to - from)) / 2) % (to - from)))
+      } else clock.set(speed === 'guide' ? advanceGuide(t, step) : (t + step * speed) % length)
     }
-    id = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(id)
-  }, [playing, speed, length, repeat])
+    const observer = new IntersectionObserver((entries) => {
+      cancelAnimationFrame(id)
+      if (!entries.at(-1).isIntersecting) return
+      last = performance.now()
+      id = requestAnimationFrame(tick)
+    })
+    observer.observe(view.current)
+    return () => {
+      observer.disconnect()
+      cancelAnimationFrame(id)
+    }
+  }, [playing, speed, length, repeat, clock])
   return {
-    time,
+    clock,
+    view,
     playing,
     repeat,
     loop(stage) {
       setRepeat(stage)
       if (stage) {
-        setTime(stage[0])
+        clock.set(stage[0])
         setPlaying(true)
       }
     },
@@ -64,7 +95,7 @@ export default function useCycle(
     seek: (t) => {
       setRepeat(null)
       setPlaying(false)
-      setTime(t)
+      clock.set(t)
     },
   }
 }

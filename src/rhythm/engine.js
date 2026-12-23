@@ -535,6 +535,12 @@ export function chambers(sim, time) {
   }
 }
 
+// Todo lo que el corazón 3D necesita saber del ritmo en un instante.
+export const heartState = (sim, time) => ({
+  ...chambers(sim, time),
+  surface: surfaceSignal(sim, moment(sim, time)),
+})
+
 // Respuestas de la búsqueda guiada calculadas desde la simulación.
 export function rhythmFacts(id) {
   const sim = simulation(id)

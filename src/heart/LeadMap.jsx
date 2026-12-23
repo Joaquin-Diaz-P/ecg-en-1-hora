@@ -1,7 +1,8 @@
-import { useEffect, useMemo } from 'react'
-import { useThree } from '@react-three/fiber'
+import { useEffect, useMemo, useRef } from 'react'
+import { useFrame, useThree } from '@react-three/fiber'
 import { CanvasTexture, SRGBColorSpace, Vector3, Quaternion, Matrix4 } from 'three'
 import { leadPath } from '../guide/leads'
+import { cycle } from '../signal'
 import { direction } from './leadCamera'
 
 // La pantalla tiene su eje local +Z a lo largo de la varilla. La cámara
@@ -47,7 +48,7 @@ function display(name, selected, back) {
   return texture
 }
 
-function Probe({ name, time, selected, color, onSelect }) {
+function Probe({ name, clock, selected, color, onSelect }) {
   const canvas = useThree((state) => state.gl.domElement)
   useEffect(
     () => () => {
@@ -61,6 +62,11 @@ function Probe({ name, time, selected, color, onSelect }) {
     [name, selected],
   )
   useEffect(() => () => maps.forEach((map) => map.dispose()), [maps])
+  const cursors = useRef([])
+  useFrame(() => {
+    for (const cursor of cursors.current)
+      if (cursor) cursor.position.x = (clock.now / cycle - 0.5) * 0.825
+  })
   const ink = selected ? '#af1246' : '#72475b'
   const length = name.startsWith('V') ? 2.46 : 1.96
   return (
@@ -93,7 +99,12 @@ function Probe({ name, time, selected, color, onSelect }) {
               <planeGeometry args={[0.88, 0.55]} />
               <meshBasicMaterial map={map} toneMapped={false} />
             </mesh>
-            <mesh position={[(time / 0.8 - 0.5) * 0.825, -0.066, 0.031]}>
+            <mesh
+              ref={(cursor) => {
+                cursors.current[i] = cursor
+              }}
+              position={[0, -0.066, 0.031]}
+            >
               <planeGeometry args={[0.019, 0.372]} />
               <meshBasicMaterial color={color} toneMapped={false} />
             </mesh>

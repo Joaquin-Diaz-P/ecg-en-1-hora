@@ -1,4 +1,4 @@
-import { Box3, BufferGeometry, Euler, Float32BufferAttribute, Matrix4, Vector3 } from 'three'
+import { Box3, BufferAttribute, BufferGeometry, Euler, Float32BufferAttribute, Matrix4, Vector3 } from 'three'
 
 // Espacio común del modelo y los recorridos eléctricos (unidades del esquema).
 export const drawing = new Matrix4().set(
@@ -21,9 +21,22 @@ export const drawing = new Matrix4().set(
 )
 const turn = new Matrix4().makeRotationFromEuler(new Euler(0.08, -0.39, 0.29))
 
+// El archivo guarda enteros de 16 bits, que pesan la mitad. Para transformar y cortar
+// la malla se pasan a decimales.
+function decimals({ index, attributes }) {
+  const geometry = new BufferGeometry().setIndex(index.clone())
+  for (const [name, from] of Object.entries(attributes)) {
+    const to = new BufferAttribute(new Float32Array(from.count * from.itemSize), from.itemSize)
+    for (let i = 0; i < from.count; i++)
+      for (let k = 0; k < from.itemSize; k++) to.setComponent(i, k, from.getComponent(i, k))
+    geometry.setAttribute(name, to)
+  }
+  return geometry
+}
+
 export function heartGeometry(mesh) {
   const box = new Box3().setFromObject(mesh)
-  const geometry = mesh.geometry.clone().applyMatrix4(mesh.matrixWorld)
+  const geometry = decimals(mesh.geometry).applyMatrix4(mesh.matrixWorld)
   const center = box.getCenter(new Vector3())
   const scale = 1.9 / (box.max.y - box.min.y)
   geometry.translate(-center.x, -center.y, -center.z).scale(scale, scale, scale).applyMatrix4(turn)

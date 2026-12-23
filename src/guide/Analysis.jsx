@@ -5,6 +5,7 @@ import { AxisTable, Causes } from './AxisNotes'
 import { stripPath } from '../signal'
 import { irregularStrip } from '../frequency/measure'
 import Heart from '../heart/Heart'
+import Slider from '../Slider'
 
 function Rhythm() {
   const [regular, set] = useState(true)
@@ -18,17 +19,17 @@ function Rhythm() {
         <AnalysisSteps active={0} />
         <div className="sheet">
           <div className="between chart-info">
-            <div className="segmented">
+            <div className="segmented" role="group" aria-label="Ritmo">
               {['Regular', 'Irregular'].map((name, i) => (
                 <button key={name} aria-pressed={regular === !i} onClick={() => set(!i)}>
                   {name}
                 </button>
               ))}
             </div>
-            <span>25 mm/s · 10 mm/mV</span>
+            <span>25&nbsp;mm/s · 10&nbsp;mm/mV</span>
           </div>
           <svg
-            className="chart"
+            className="chart rr-chart"
             viewBox="0 0 1000 270"
             role="img"
             aria-label="Comparación de intervalos R-R"
@@ -80,8 +81,8 @@ function Rhythm() {
           <h2>Antes de medir</h2>
           <p>
             Antes de empezar, confirma que el ECG esté bien registrado y correctamente calibrado.
-            Velocidad estándar de <strong>25 mm/s</strong> y sensibilidad de <strong>10 mm/mV</strong>{' '}
-            (es decir, <strong>1 mV = 10 mm</strong>).
+            Velocidad estándar de <strong>25&nbsp;mm/s</strong> y sensibilidad de <strong>10&nbsp;mm/mV</strong>{' '}
+            (es decir, <strong>1&nbsp;mV&nbsp;=&nbsp;10&nbsp;mm</strong>).
           </p>
           <p>
             <strong>OJO:</strong> regular no significa sinusal. Una taquicardia regular puede venir de
@@ -97,6 +98,8 @@ function Rhythm() {
   )
 }
 
+// La rueda se recorta por arriba, donde no hay rótulos. El centro queda a 182 de 412.
+const wheel = { above: 182, height: 412 }
 function Axis() {
   const [angle, setAngle] = useState(60)
   const [model, show] = useState(false)
@@ -117,28 +120,21 @@ function Axis() {
         <section className="sheet">
           <div className="between chart-info">
             <strong>{angle}°</strong>
-            <div className="segmented">
+            <div className="segmented" role="group" aria-label="Vista">
               <button aria-pressed={!model} onClick={() => show(false)}>
                 Plano frontal
               </button>
               <button aria-pressed={model} onClick={() => show(true)}>
-                Con corazón 3D
+                Con corazón&nbsp;3D
               </button>
             </div>
           </div>
           <div className="axis-wheel">
             {model && <Heart time={0.26} />}
             <svg
-              viewBox="-230 -230 460 460"
+              viewBox={'-230 ' + -wheel.above + ' 460 ' + wheel.height}
               role="img"
               aria-label="Sistema hexaxial"
-              onPointerDown={(e) => {
-                e.currentTarget.setPointerCapture(e.pointerId)
-                move(e)
-              }}
-              onPointerMove={(e) => {
-                if (e.currentTarget.hasPointerCapture(e.pointerId)) move(e)
-              }}
             >
               <circle r="162" stroke="#ebcad5" fill="none" />
               {frontal.map((lead) => {
@@ -149,7 +145,7 @@ function Axis() {
                     <g transform={'rotate(' + degrees + ')'} stroke="#bf9fa9">
                       <path d="M-162 0H0" strokeDasharray="5 5" />
                       <path d="M0 0H162" />
-                      <circle cx="162" r="3" />
+                      <circle cx="162" r="3" fill="#bf9fa9" />
                     </g>
                     <text
                       x={196 * Math.cos(theta)}
@@ -177,8 +173,20 @@ function Axis() {
                 <circle r="8" />
               </g>
             </svg>
+            {/* Solo el círculo gira el vector: alrededor, el dedo sigue desplazando la página. */}
+            <div
+              className="axis-grip"
+              onPointerDown={(e) => {
+                if (e.button || !e.isPrimary) return
+                e.currentTarget.setPointerCapture(e.pointerId)
+                move(e)
+              }}
+              onPointerMove={(e) => {
+                if (e.isPrimary && e.currentTarget.hasPointerCapture(e.pointerId)) move(e)
+              }}
+            />
           </div>
-          <div className="choices compact axis-presets">
+          <div className="choices compact axis-presets" role="group" aria-label="Orientación del eje">
             {[
               [60, 'Normal'],
               [-60, 'Izquierda'],
@@ -190,11 +198,12 @@ function Axis() {
               </button>
             ))}
           </div>
-          <input
-            type="range"
+          <Slider
+            plain
             aria-label="Ángulo del eje"
-            min="-180"
-            max="180"
+            aria-valuetext={angle + '°'}
+            min={-180}
+            max={180}
             value={angle}
             onChange={(e) => setAngle(+e.target.value)}
           />
@@ -217,7 +226,7 @@ function Axis() {
                   onClick={() => setAngle(axisAngles[lead])}
                 >
                   <span>{lead}</span>
-                  <svg viewBox="0 0 90 62" aria-hidden="true">
+                  <svg viewBox="11 0 66 62" aria-hidden="true">
                     <path
                       d={
                         'M1 31H30L36 ' +
@@ -245,7 +254,7 @@ function Axis() {
             <span>± Isoeléctrico</span>
           </div>
           <p className="caption">
-            Mnemotecnia de perpendiculares · <strong>FLoR</strong>
+            Mnemotecnia de perpendiculares&nbsp;· <strong>FLoR</strong>
           </p>
           <p>
             aV<strong>F</strong> ⊥ DI · aV<strong>L</strong> ⊥ DII · aV<strong>R</strong> ⊥ DIII
