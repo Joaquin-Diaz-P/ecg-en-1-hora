@@ -88,6 +88,65 @@ async function checkProfile(p, name, axe, errors) {
   if (axe)
     await p.addScriptTag({ content: readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8') })
 }
+// Espera a que la portada quede quieta. El giro tiene inercia: tarda cerca de un segundo, o
+// 16 cuadros si el equipo es lento.
+const rest = (p) =>
+  p.evaluate(
+    () =>
+      new Promise((done) => {
+        const start = performance.now()
+        let frames = 0
+        requestAnimationFrame(function step(now) {
+          if (++frames > 30 && now - start > 1500) done()
+          else requestAnimationFrame(step)
+        })
+      }),
+  )
+const scroll = async (p, y) => {
+  await p.evaluate((y) => window.scrollTo(0, y), Math.round(y))
+  await rest(p)
+}
+// Al bajar por la portada el corazón queda fijo y da la vuelta con la página, no a mano.
+async function checkTour(p, errors) {
+  await p.waitForSelector('.heart-render.ready,.photos canvas')
+  // Con el equipo muy cargado, el 3D daría paso a las fotos a mitad de la prueba.
+  if (!(await p.locator('.photos').count()))
+    await p.route('**/giro-*.webp', (route) => route.fulfill({ body: '' }))
+  const canvas = p.locator('.hero-model canvas')
+  // Solo el corazón: el trazado que lo cruza se suaviza distinto según de dónde venga.
+  const style = '.hero-ecg { visibility: hidden }'
+  const look = async () => p.screenshot({ clip: await canvas.boundingBox(), style })
+  await p.getByRole('button', { name: 'Pausar latido' }).click()
+  await p.mouse.move(0, 0)
+  const [stop, end] = await p.evaluate(() => {
+    const box = document.querySelector('.hero-heart')
+    const { bottom } = document.querySelector('.hero').getBoundingClientRect()
+    return [bottom - box.offsetHeight - parseFloat(getComputedStyle(box).top), bottom]
+  })
+  const at = async (progress) => {
+    await scroll(p, progress * stop)
+    const view = await look()
+    return { top: Math.round((await p.locator('.hero-heart').boundingBox()).y), view }
+  }
+  const [start, side, back] = [await at(0), await at(0.75), await at(0.9)]
+  assert.equal(side.top, start.top, 'El corazón debe quedar fijo')
+  assert.equal(back.top, start.top, 'El corazón debe quedar fijo')
+  assert(!side.view.equals(back.view), 'El corazón debe girar al bajar')
+  const again = await at(0.75)
+  assert(side.view.equals(again.view), 'Al subir, el giro se deshace')
+  const { x, y, width, height } = await canvas.boundingBox()
+  await p.mouse.move(x + width / 2, y + height / 2)
+  await p.mouse.down()
+  await p.mouse.move(x + width / 4, y + height / 2, { steps: 4 })
+  await p.mouse.up()
+  await p.mouse.move(0, 0)
+  await rest(p)
+  assert(again.view.equals(await look()), 'En la portada no se gira a mano')
+  await scroll(p, end)
+  assert((await p.locator('.hero-heart').boundingBox()).y < 0, 'La página debe seguir después')
+  if (await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1))
+    errors.push('Ancho del recorrido')
+}
 async function check([engine, options, name]) {
   const fallback = name === 'sin WebGL'
   const home =
@@ -96,36 +155,42 @@ async function check([engine, options, name]) {
       : null
   if (home) {
     // Crear las carpetas antes de arrancar Firefox evita que macOS proteja
-    // el directorio de descargas dentro del perfil temporal de prueba.
+    // las de descargas y documentos dentro del perfil temporal de prueba.
     mkdirSync(resolve(home, 'Library/Application Support/Firefox/Profiles'), { recursive: true })
-    mkdirSync(resolve(home, 'Downloads'), { mode: 0o700 })
+    for (const folder of ['Downloads', 'Documents'])
+      mkdirSync(resolve(home, folder), { mode: 0o700 })
   }
   const b = await engine.launch({
     env: home ? { ...process.env, HOME: home, CFFIXED_USER_HOME: home } : process.env,
     args: engine === chromium ? [fallback ? '--disable-webgl' : '--enable-unsafe-swiftshader'] : [],
   })
   try {
-    const p = await b.newPage({ ...options, reducedMotion: 'reduce' })
     const errors = []
-    p.setDefaultTimeout(10000)
-    p.on('pageerror', (e) => errors.push(e.message))
-    p.on('console', (m) => {
-      if (m.type() === 'error') errors.push(m.text().slice(0, 180))
-    })
-    // No interceptar las URL blob: internas del GLB en WebKit.
-    await p.route('https://**/*', (route) => {
-      const url = route.request().url()
-      if (!url.startsWith(base)) return route.fulfill({ body: '', contentType: 'text/javascript' })
-      const path = resolve(
-        'dist',
-        decodeURIComponent(url.slice(base.length).split(/[?#]/)[0]) || 'index.html',
-      )
-      if (!path.startsWith(resolve('dist') + sep)) throw Error('Ruta externa')
-      return route.fulfill({ path }).catch(() => {
-        errors.push('Falta ' + path)
-        return route.abort()
+    const open = async (reducedMotion) => {
+      const p = await b.newPage({ ...options, reducedMotion })
+      p.setDefaultTimeout(10000)
+      p.on('pageerror', (e) => errors.push(e.message))
+      p.on('console', (m) => {
+        if (m.type() === 'error') errors.push(m.text().slice(0, 180))
       })
-    })
+      // No interceptar las URL blob: internas del GLB en WebKit.
+      await p.route('https://**/*', (route) => {
+        const url = route.request().url()
+        if (!url.startsWith(base))
+          return route.fulfill({ body: '', contentType: 'text/javascript' })
+        const path = resolve(
+          'dist',
+          decodeURIComponent(url.slice(base.length).split(/[?#]/)[0]) || 'index.html',
+        )
+        if (!path.startsWith(resolve('dist') + sep)) throw Error('Ruta externa')
+        return route.fulfill({ path }).catch(() => {
+          errors.push('Falta ' + path)
+          return route.abort()
+        })
+      })
+      return p
+    }
+    const p = await open('reduce')
     const btn = (name) => p.getByRole('button', { name, exact: true }).first().click()
     const checkViewer = async (selector) => {
       const canvas = p.locator(selector + ' .ready canvas').first()
@@ -145,6 +210,7 @@ async function check([engine, options, name]) {
     console.log(name, p.viewportSize(), gl ? 'WebGL' : 'alternativa')
     if (fallback) assert(!gl)
     if (name === 'Chromium') assert(gl)
+    assert.equal(await p.locator('.tour').count(), 0, 'Con movimiento reducido no hay recorrido')
     const axe = process.env.AXE === '1'
     if (axe)
       await p.addScriptTag({ content: readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8') })
@@ -263,6 +329,12 @@ async function check([engine, options, name]) {
       if (process.env.SHOTS)
         await p.screenshot({ path: process.env.SHOTS + '/' + name + page.split('/')[0] + '.png' })
     }
+    const tour = await open('no-preference')
+    await tour.goto(base)
+    await tour.getByRole('button', { name: 'Ahora no' }).click()
+    // En las pruebas Chromium no usa la tarjeta gráfica: la vuelta debe ir en fotos.
+    if (engine === chromium) await tour.waitForSelector('.photos canvas')
+    await checkTour(tour, errors)
     assert.deepEqual(errors, [])
   } finally {
     await b.close()

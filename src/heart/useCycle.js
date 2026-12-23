@@ -3,10 +3,15 @@ import { advanceGuide } from './guidance'
 import { cycle } from '../signal'
 
 const calm = window.matchMedia('(prefers-reduced-motion: reduce)')
+const watchCalm = (read) => {
+  calm.addEventListener('change', read)
+  return () => calm.removeEventListener('change', read)
+}
+export const useCalm = () => useSyncExternalStore(watchCalm, () => calm.matches)
 
 // El instante vive fuera del estado de React. El modelo 3D y el cursor lo leen en
 // cada cuadro y cada texto se actualiza solo cuando cambia lo que muestra.
-function createClock(now) {
+export function createClock(now) {
   const readers = new Set()
   return {
     get now() {

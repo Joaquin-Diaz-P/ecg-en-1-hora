@@ -1,6 +1,6 @@
 /* Identidad, controles compartidos, cabecera, inicio y pie.
-   Las lecciones están en guide/guide.css, los visores 3D en heart/heart.css
-   y el reproductor de arritmias en rhythm/rhythm.css.
+   Las lecciones están en guide/guide.css, los visores 3D en heart/heart.css,
+   el recorrido de la portada en heart/tour.css y el reproductor de arritmias en rhythm/rhythm.css.
    Cada componente reúne sus variantes de ancho: 960 px (tableta) y 740 px (teléfono). */
 @layer base;
 @import 'tailwindcss/preflight' layer(base);
@@ -807,6 +807,10 @@ body:has(dialog[open]) {
   position: relative;
   isolation: isolate;
   height: 100%;
+}
+.hero-model {
+  position: absolute;
+  inset: 0;
 }
 .hero-heart .heart-canvas {
   inset: 3% 5% 9%;

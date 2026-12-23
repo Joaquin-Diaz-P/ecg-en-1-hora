@@ -1,11 +1,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { Triangle, Matrix4, Vector3 } from 'three'
+import { Triangle, Matrix4, PerspectiveCamera, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { heartGeometry, divideWall, drawing } from '../src/heart/cut.js'
 import { surface } from '../src/heart/interior.js'
 import { createMotion } from '../src/heart/motion.js'
+import { ease, follow, photos, pose } from '../src/heart/tour.js'
 
 async function originalMesh() {
   const file = readFileSync(new URL('../src/heart/heart.glb', import.meta.url))
@@ -94,6 +95,56 @@ test('La apertura se invierte sin reiniciar el latido y respeta movimiento reduc
   assert.equal(uniforms.ventricularBeat.value, beat)
   assert.equal(frame(false, true), 0)
   assert.ok(uniforms.wallPose.value.equals(new Matrix4()))
+})
+
+test('La portada da una vuelta completa sin que el corazón se salga del lienzo', async () => {
+  const camera = new PerspectiveCamera(26, 0.74, 0.1, 50)
+  const look = (progress) => {
+    const { azimuth, height } = pose(progress)
+    camera.position.setFromSphericalCoords(4.65, Math.PI / 2 - height, azimuth)
+    camera.lookAt(0, 0, 0)
+    camera.updateMatrixWorld()
+    return camera.position.clone().normalize()
+  }
+  // De frente, por la izquierda del paciente, por detrás, por la derecha y otra vez de frente.
+  assert.ok(look(0).distanceTo(new Vector3(0, 0, 1)) < 1e-9)
+  assert.ok(look(0.25).x > 0.95)
+  assert.ok(look(0.5).z < -0.95)
+  assert.ok(look(0.75).x < -0.95)
+  assert.ok(look(1).distanceTo(look(0)) < 1e-9)
+  // 0,74 es la proporción del lienzo en teléfono, la más angosta.
+  const { position } = (await originalMesh()).attributes
+  const point = new Vector3()
+  for (let step = 0; step < 24; step++) {
+    look(step / 24)
+    for (let i = 0; i < position.count; i++) {
+      const { x, y } = point.fromBufferAttribute(position, i).project(camera)
+      assert.ok(Math.abs(x) < 0.95 && Math.abs(y) < 1, 'Se corta en ' + step + '/24')
+    }
+  }
+  assert.deepEqual([-1, 0, 0.5, 1, 2].map(ease), [0, 0, 0.5, 1, 1])
+})
+
+test('El giro alcanza a la página en menos de dos segundos y sin pasarse', () => {
+  for (const delta of [1 / 120, 1 / 60, 1 / 20]) {
+    let seen = 0
+    let time = 0
+    while (seen !== 1) {
+      const next = follow(seen, 1, delta)
+      assert.ok(next > seen && next <= 1)
+      seen = next
+      time += delta
+      assert.ok(time < 2)
+    }
+  }
+})
+
+test('La hoja de fotos tiene la medida que espera la portada', () => {
+  const sheet = readFileSync(new URL('../src/heart/giro.webp', import.meta.url))
+  const { count, columns, width, height } = photos
+  assert.equal(sheet.toString('latin1', 12, 16), 'VP8X')
+  assert.equal(sheet.readUIntLE(24, 3) + 1, columns * width)
+  assert.equal(sheet.readUIntLE(27, 3) + 1, Math.ceil(count / columns) * height)
 })
 
 import { conduction, stageAt, advanceGuide } from '../src/heart/guidance.js'

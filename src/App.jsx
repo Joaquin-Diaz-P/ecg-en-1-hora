@@ -30,7 +30,7 @@ import Ischemia from './guide/Ischemia'
 import Arrhythmias from './guide/Arrhythmias'
 import Frequency from './frequency/Frequency'
 import HeartLab from './heart/HeartLab'
-import HeroHeart from './heart/HeroHeart'
+import Hero from './heart/Hero'
 import TopicArt from './TopicArt'
 import SosStrip from './SosStrip'
 import Profile from './Profile'
@@ -172,42 +172,39 @@ function Home() {
   const help = useRef(null)
   return (
     <>
-      <section className="hero">
-        <div className="wrap hero-row">
-          <div className="intro">
-            <p className="kicker">
-              <LifeBuoy size={17} /> Ayuda para leer un ECG
-            </p>
-            <h1>
-              ¿Te tocó leer
-              <br />
-              <em>un electro?</em>
-            </h1>
-            <p className="lead">
-              Aprende electrocardiografía desde cero o resuelve una duda puntual, con trazados que
-              puedes tocar y un corazón en 3D.
-            </p>
-            <div className="actions">
-              <a className="primary" href="#como-leer">
-                Empezar
-                <ArrowRight size={19} />
-              </a>
-              <button
-                className="outline"
-                onClick={() => {
-                  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-                  help.current.scrollIntoView({ behavior: calm ? 'auto' : 'smooth' })
-                  help.current.focus({ preventScroll: true })
-                }}
-              >
-                <LifeBuoy size={19} />
-                Tengo una duda
-              </button>
-            </div>
+      <Hero>
+        <div className="intro">
+          <p className="kicker">
+            <LifeBuoy size={17} /> Ayuda para leer un ECG
+          </p>
+          <h1>
+            ¿Te tocó leer
+            <br />
+            <em>un electro?</em>
+          </h1>
+          <p className="lead">
+            Aprende electrocardiografía desde cero o resuelve una duda puntual, con trazados que
+            puedes tocar y un corazón en 3D.
+          </p>
+          <div className="actions">
+            <a className="primary" href="#como-leer">
+              Empezar
+              <ArrowRight size={19} />
+            </a>
+            <button
+              className="outline"
+              onClick={() => {
+                const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+                help.current.scrollIntoView({ behavior: calm ? 'auto' : 'smooth' })
+                help.current.focus({ preventScroll: true })
+              }}
+            >
+              <LifeBuoy size={19} />
+              Tengo una duda
+            </button>
           </div>
-          <HeroHeart />
         </div>
-      </section>
+      </Hero>
       <section className="wrap doubts" aria-labelledby="dudas">
         <div className="doubts-head">
           <div>

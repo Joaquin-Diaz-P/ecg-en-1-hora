@@ -1,0 +1,177 @@
+/* Portada con recorrido: el escenario queda fijo bajo la cabecera y el texto pasa por delante.
+   Hero.jsx escribe --out, cuánto ha salido el texto, e --intro, su alto. El corazón va desde
+   --x, --y hasta el centro. --from es su tamaño al empezar y --lap lo que se baja por vuelta. */
+@media screen {
+  .tour {
+    --bar: calc(var(--head) + 1px);
+    --view: calc(100svh - var(--bar));
+    --full: min(var(--view), 68vw, 880px);
+    --x: calc(min(1200px, 100vw - 2 * var(--gutter)) / 4);
+    --y: 0px;
+    --from: 0.86;
+    --lap: max(1200px, 130svh);
+    --halo: 106vw;
+    overflow: visible;
+    background: none;
+  }
+  .tour::before {
+    content: none;
+  }
+  .tour .hero-row {
+    grid-template-columns:
+      minmax(var(--gutter), 1fr) repeat(2, minmax(0, 600px))
+      minmax(var(--gutter), 1fr);
+    grid-template-rows: minmax(calc(100lvh - var(--bar) + var(--lap)), auto);
+    align-items: start;
+    width: auto;
+    min-height: 0;
+  }
+  .tour .intro {
+    grid-area: 1 / 2;
+  }
+  .tour .hero-heart {
+    --left: calc(1 - var(--out, 0));
+    --size: calc(1 - (1 - var(--from)) * var(--left));
+    --move: calc(var(--x) * var(--left)), calc(var(--y) * var(--left));
+    grid-area: 1 / 1 / 2 / -1;
+    position: sticky;
+    top: var(--bar);
+    height: calc(100lvh - var(--bar));
+    overflow: hidden;
+    background: #fffcfb;
+  }
+  .tour .hero-model {
+    inset: calc(var(--view) / 2 - var(--full) * 0.475) auto auto 50%;
+    width: min(var(--full), 100vw);
+    height: var(--full);
+    transform: translate(-50%) translate(var(--move)) scale(var(--size));
+  }
+  /* El resplandor acompaña al corazón en su propia capa, sin volver a pintarse. Sobra por arriba
+     y por abajo para que su borde no se vea al moverse. */
+  .tour .hero-heart::before {
+    content: '';
+    position: absolute;
+    inset: -60% auto -60% 50%;
+    width: var(--halo);
+    background: radial-gradient(
+      ellipse 50% 36% at 50% 50%,
+      #ffdae4,
+      #ffe5ec 30%,
+      #ffeff3 55%,
+      #fff5f6 76%,
+      #fffaf9 91%,
+      #fffcfb
+    );
+    transform: translate(-50%) translate(var(--move));
+    will-change: transform;
+  }
+  /* La cuadrícula parte a la derecha y se completa cuando el texto deja libre la izquierda. */
+  .hero-paper,
+  .hero-paper::before,
+  .hero-paper::after {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .hero-paper::before,
+  .hero-paper::after {
+    content: '';
+    background-image:
+      linear-gradient(to bottom, #ba416313 1px, transparent 1px),
+      linear-gradient(to right, #ba416313 1px, transparent 1px);
+    background-size: 28px 28px;
+  }
+  .hero-paper::before {
+    mask-image: linear-gradient(90deg, transparent 31%, black 72%);
+  }
+  .hero-paper::after {
+    mask-image: linear-gradient(270deg, transparent 28%, black 69%);
+    opacity: var(--out, 0);
+  }
+  .tour .heart-render {
+    cursor: auto;
+    pointer-events: none;
+  }
+  /* La imagen de espera se ajusta por el alto, igual que el modelo. */
+  .tour .heart-canvas > img {
+    object-fit: cover;
+  }
+  .tour :is(.heart-rate, .drag-tip) {
+    scale: calc(1 / var(--size));
+  }
+  .tour .drag-tip {
+    opacity: calc(1 - 6 * var(--out, 0));
+  }
+  @media (min-width: 46.3125em) {
+    .tour .intro {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: flex-start;
+      min-height: var(--view);
+    }
+  }
+  @media (max-width: 60em) {
+    .tour {
+      --full: min(var(--view), 100vw, 860px);
+      --from: 0.57;
+    }
+    .tour .hero-ecg {
+      width: 128%;
+    }
+    /* Al empezar, la pastilla queda entera dentro de la pantalla. */
+    .tour .heart-rate {
+      right: 16px;
+      translate: calc(-84px * var(--left)) 0;
+    }
+  }
+  @media (max-width: 46.25em) {
+    .tour {
+      --full: min(var(--view) * 0.94, 138vw, 640px);
+      --x: 0px;
+      --from: 0.6;
+      --lap: 1000px;
+      --halo: 200vw;
+    }
+    .tour .hero-row {
+      grid-template-columns: var(--gutter) minmax(0, 1fr) var(--gutter);
+    }
+    .tour .hero-heart {
+      --y: calc(var(--intro, 330px) + (var(--from) * var(--full) - var(--view)) / 2);
+    }
+    .hero-paper::before {
+      mask-image: linear-gradient(transparent 30%, black);
+    }
+    .hero-paper::after {
+      mask-image: linear-gradient(black, transparent 70%);
+    }
+    .tour .heart-rate {
+      translate: calc(62px * var(--left)) calc(-46px * var(--left));
+    }
+  }
+  /* Sin tarjeta gráfica el corazón va en fotos y el decorado se queda quieto. Lo que se mueve va
+     en su propia capa y el resto no se vuelve a pintar en cada cuadro. */
+  .photos .heart-canvas {
+    filter: none;
+  }
+  .hero-model:has(.photos) {
+    will-change: transform;
+  }
+  .tour .hero-heart:has(.photos)::before {
+    transform: translate(-50%);
+    will-change: auto;
+  }
+  .hero-heart:has(.photos) .hero-paper::before {
+    mask-image: none;
+  }
+  .hero-heart:has(.photos) .hero-paper::after {
+    content: none;
+  }
+  /* En un teléfono apaisado la cabecera se va con la página. */
+  @media (max-height: 30em) {
+    .tour {
+      --bar: 0px;
+      --from: 0.95;
+    }
+  }
+}

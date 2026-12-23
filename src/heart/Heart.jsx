@@ -1,22 +1,17 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { Rotate3D } from 'lucide-react'
+import Photos from './Photos'
 import SceneBoundary from './SceneBoundary'
-// La prueba crea un contexto WebGL, así que se hace una vez y solo en páginas con modelo.
-let webgl
-function supports3D() {
-  if (webgl === undefined) {
-    const context = document.createElement('canvas').getContext('webgl2')
-    webgl = !!context
-    context?.getExtension('WEBGL_lose_context')?.loseContext()
-  }
-  return webgl
-}
+import supports3D from './supports3D'
 const load = () => lazy(() => import('./Scene'))
 let Scene = load()
 
 // fallback reemplaza el modelo si no hay WebGL. Mientras carga se ve la imagen fija.
+// Con turn, el avance de la portada, el corazón gira con la página: si el equipo no puede
+// dibujarlo con fluidez, la vuelta se muestra en fotos.
 export default function Heart({ onFail, fallback, ...props }) {
-  const [status, setStatus] = useState(() => (supports3D() ? 'loading' : 'failed'))
+  const { clock, turn } = props
+  const [status, setStatus] = useState(() => (supports3D(!!turn) ? 'loading' : 'failed'))
   const ready = useCallback(() => setStatus('ready'), [])
   const fail = useCallback(() => setStatus('failed'), [])
   // Si se cortó la descarga, la próxima visita vuelve a pedirla.
@@ -25,15 +20,20 @@ export default function Heart({ onFail, fallback, ...props }) {
     fail()
   }, [fail])
   const failed = status === 'failed'
+  const photos = failed && !!turn
   useEffect(() => {
     if (failed) onFail?.()
   }, [failed, onFail])
   return (
-    <div className={'heart-render ' + status}>
+    <div className={'heart-render ' + status + (photos ? ' photos' : '')}>
       <div className="heart-canvas">
-        {failed && fallback
-          ? fallback
-          : status !== 'ready' && <img src="heart.webp" alt="Vista anterior del corazón" />}
+        {photos ? (
+          <Photos clock={clock} turn={turn} />
+        ) : failed && fallback ? (
+          fallback
+        ) : (
+          status !== 'ready' && <img src="heart.webp" alt="Vista anterior del corazón" />
+        )}
         {!failed && (
           <SceneBoundary onFail={lost}>
             <Suspense fallback={null}>
@@ -43,7 +43,7 @@ export default function Heart({ onFail, fallback, ...props }) {
         )}
       </div>
       <span className="drag-tip">
-        {failed ? (
+        {failed && !photos ? (
           fallback ? (
             'Esquema 2D'
           ) : (
@@ -53,7 +53,7 @@ export default function Heart({ onFail, fallback, ...props }) {
           'Cargando modelo…'
         ) : (
           <>
-            <Rotate3D size={17} /> Arrastra para girar
+            <Rotate3D size={17} /> {turn ? 'Baja para girar' : 'Arrastra para girar'}
           </>
         )}
       </span>

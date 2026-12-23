@@ -9,6 +9,8 @@ import Conduction3D from './Conduction3D'
 import { divideWall, heartGeometry } from './cut'
 import { createMotion, bindMotion } from './motion'
 import { orient } from './leadCamera'
+import { follow, pose } from './tour'
+import { loadPhotos } from './loadPhotos'
 import { heartState } from '../rhythm/engine'
 import SceneBoundary from './SceneBoundary'
 import url from './heart.glb?url'
@@ -180,13 +182,12 @@ function Model({
   )
 }
 
-function Camera({ controlsRef, zoom, wheel, mapping, cut, region, fail }) {
-  const { camera, gl, size } = useThree()
+// El navegador puede retirar el contexto 3D, por ejemplo al dejar la página en segundo
+// plano. Suele devolverlo enseguida: solo si no vuelve queda la vista estática.
+function useContextLoss(fail) {
+  const gl = useThree((state) => state.gl)
   const get = useThree((state) => state.get)
-  const orbit = useRef()
   useEffect(() => {
-    // El navegador puede retirar el contexto 3D, por ejemplo al dejar la página en segundo
-    // plano. Suele devolverlo enseguida: solo si no vuelve queda la vista estática.
     const canvas = gl.domElement
     let timer
     const wait = () => {
@@ -205,6 +206,38 @@ function Camera({ controlsRef, zoom, wheel, mapping, cut, region, fail }) {
       canvas.removeEventListener('webglcontextrestored', back)
     }
   }, [gl, fail, get])
+}
+
+// En la portada la vista da la vuelta según el avance de la página. Las luces, que llegan como
+// contenido, la acompañan: así parece que gira el corazón, con el brillo siempre del mismo lado.
+function Tour({ turn, fail, children }) {
+  useContextLoss(fail)
+  // Si el equipo no alcanza a dibujar 20 cuadros por segundo, siguen las fotos.
+  const late = useRef(0)
+  useFrame((_, delta) => {
+    late.current = delta > 0.05 ? late.current + 1 : Math.max(0, late.current - 2)
+    if (late.current === 15) loadPhotos().then(fail, () => {})
+  })
+  const get = useThree((state) => state.get)
+  useEffect(() => turn.subscribe(() => get().invalidate()), [turn, get])
+  const lights = useRef()
+  const seen = useRef()
+  useFrame(({ camera, invalidate }, delta) => {
+    seen.current = follow(seen.current ?? turn.now, turn.now, delta)
+    if (seen.current !== turn.now) invalidate()
+    const { azimuth, height } = pose(seen.current)
+    camera.position.setFromSphericalCoords(4.65, Math.PI / 2 - height, azimuth)
+    camera.lookAt(0, 0, 0)
+    lights.current.rotation.y = azimuth
+  })
+  return <group ref={lights}>{children}</group>
+}
+
+function Camera({ controlsRef, zoom, wheel, mapping, cut, region, fail }) {
+  const { camera, gl, size } = useThree()
+  const get = useThree((state) => state.get)
+  const orbit = useRef()
+  useContextLoss(fail)
   useEffect(() => {
     const o = new OrbitControls(camera, gl.domElement)
     const invalidate = get().invalidate
@@ -271,33 +304,49 @@ function Camera({ controlsRef, zoom, wheel, mapping, cut, region, fail }) {
   useFrame(() => orbit.current?.update())
 }
 
-export default function Scene({ controlsRef, probes, cut, wheel, fail, ...props }) {
+// turn es el avance de la portada. Con él la vista sigue a la página y no se arrastra.
+export default function Scene({ controlsRef, probes, cut, wheel, fail, turn, ...props }) {
   // La descarga fallida queda guardada: se olvida para que otra visita pueda repetirla.
   const forget = () => {
     useLoader.clear(GLTFLoader, url)
     fail()
   }
+  const lights = (
+    <>
+      <directionalLight position={[-3, 4, 4]} intensity={2.25} />
+      <directionalLight position={[3, 1, -2]} color="#ffd9dd" intensity={3} />
+      <directionalLight position={[2, -2, 3]} color="#ffdded" intensity={0.94} />
+    </>
+  )
   return (
     <SceneBoundary onFail={forget}>
       <Canvas
         frameloop="demand"
-        dpr={[controlsRef ? 2 : 1, 2.5]}
+        dpr={turn ? [1, 2] : [controlsRef ? 2 : 1, 2.5]}
         camera={{ fov: 26, position: [0, 0, 4.65] }}
         gl={{ alpha: true, antialias: true }}
+        // El lienzo de la portada se agranda con un estilo: su tamaño real no cambia.
+        resize={turn && { offsetSize: true, scroll: false }}
       >
         <ambientLight intensity={1.82} />
-        <directionalLight position={[-3, 4, 4]} intensity={2.25} />
-        <directionalLight position={[3, 1, -2]} color="#ffd9dd" intensity={3} />
-        <directionalLight position={[2, -2, 3]} color="#ffdded" intensity={0.94} />
-        <Camera
-          fail={fail}
-          region={props.region}
-          mapping={!!probes}
-          controlsRef={controlsRef}
-          zoom={!!controlsRef}
-          wheel={wheel}
-          cut={!!cut}
-        />
+        {turn ? (
+          <Tour turn={turn} fail={fail}>
+            {lights}
+          </Tour>
+        ) : (
+          <>
+            {lights}
+            <Camera
+              fail={fail}
+              region={props.region}
+              mapping={!!probes}
+              controlsRef={controlsRef}
+              zoom={!!controlsRef}
+              wheel={wheel}
+              cut={!!cut}
+            />
+          </>
+        )}
         <Model
           dissectable={!!controlsRef && props.region == null}
           {...props}
