@@ -208,6 +208,25 @@ function useContextLoss(fail) {
   }, [gl, fail, get])
 }
 
+// En el teléfono el trazado sigue a la vista cuando el corazón ya salió de la pantalla: el reloj
+// avanza, pero el modelo no se dibuja hasta que vuelve a aparecer.
+function Rest() {
+  const gl = useThree((state) => state.gl)
+  const get = useThree((state) => state.get)
+  useEffect(() => {
+    const observer = new IntersectionObserver((entries) => {
+      const { frameloop, setFrameloop, invalidate } = get()
+      const next = entries.at(-1).isIntersecting ? 'demand' : 'never'
+      if (next === frameloop) return
+      setFrameloop(next)
+      invalidate()
+    })
+    observer.observe(gl.domElement)
+    return () => observer.disconnect()
+  }, [gl, get])
+  return null
+}
+
 // En la portada la vista da la vuelta según el avance de la página. Las luces, que llegan como
 // contenido, la acompañan: así parece que gira el corazón, con el brillo siempre del mismo lado.
 function Tour({ turn, fail, children }) {
@@ -328,6 +347,7 @@ export default function Scene({ controlsRef, probes, cut, wheel, fail, turn, ...
         // El lienzo de la portada se agranda con un estilo: su tamaño real no cambia.
         resize={turn && { offsetSize: true, scroll: false }}
       >
+        <Rest />
         <ambientLight intensity={1.82} />
         {turn ? (
           <Tour turn={turn} fail={fail}>

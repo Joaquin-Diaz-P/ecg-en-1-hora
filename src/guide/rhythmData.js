@@ -1,7 +1,6 @@
 export const arrhythmiaGroups = [
   {
     title: 'Taquicardias Supraventriculares',
-    tone: 'blue',
     items: [
       {
         id: 'taquicardia-sinusal',
@@ -79,7 +78,6 @@ export const arrhythmiaGroups = [
   },
   {
     title: 'Bradicardias Supraventriculares',
-    tone: 'indigo',
     items: [
       {
         id: 'bradicardia-sinusal',
@@ -141,7 +139,6 @@ export const arrhythmiaGroups = [
   },
   {
     title: 'Taquicardias Ventriculares',
-    tone: 'rose',
     items: [
       {
         id: 'tv-monomorfica',
@@ -171,7 +168,6 @@ export const arrhythmiaGroups = [
   },
   {
     title: 'Bradicardias Ventriculares',
-    tone: 'slate',
     items: [
       {
         id: 'bloqueo-av-3-ventricular',

@@ -178,6 +178,32 @@ async function checkDoubts(p, name, axe, errors) {
   await p.locator('.doubt').nth(2).click()
   assert.equal(await p.evaluate(() => window.location.hash), '#frecuencia')
 }
+// Con el trazado a la vista y el corazón fuera de la pantalla, el reloj sigue y el 3D descansa.
+async function checkRest(p) {
+  await p.evaluate(() => (window.location.hash = 'arritmias'))
+  const canvas = p.locator('.rhythm-3d .ready canvas')
+  await canvas.waitFor()
+  const count = async () => {
+    const from = await p.evaluate(() => [window.draws, document.querySelector('.rhythm-scrub').value])
+    await p.waitForTimeout(700)
+    const to = await p.evaluate(() => [window.draws, document.querySelector('.rhythm-scrub').value])
+    assert.notEqual(to[1], from[1], 'El trazado debe seguir avanzando')
+    return to[0] - from[0]
+  }
+  await p.waitForTimeout(300)
+  assert((await count()) > 0, 'El corazón a la vista debe moverse')
+  const place = (inside) =>
+    canvas.evaluate((el, inside) => {
+      const { top, bottom } = el.getBoundingClientRect()
+      window.scrollTo(0, window.scrollY + (inside ? top - 100 : bottom + 100))
+    }, inside)
+  await place(false)
+  await p.waitForTimeout(300)
+  assert.equal(await count(), 0, 'Fuera de la pantalla el corazón no se dibuja')
+  await place(true)
+  await p.waitForTimeout(300)
+  assert((await count()) > 0, 'Al volver, el corazón sigue')
+}
 async function check([engine, options, name]) {
   const fallback = name === 'sin WebGL'
   const home =
@@ -360,24 +386,53 @@ async function check([engine, options, name]) {
         await p.screenshot({ path: process.env.SHOTS + '/' + name + page.split('/')[0] + '.png' })
     }
     const tour = await open('no-preference')
+    await tour.addInitScript(() => {
+      window.draws = 0
+      for (const key of ['drawElements', 'drawArrays']) {
+        const draw = WebGL2RenderingContext.prototype[key]
+        WebGL2RenderingContext.prototype[key] = function (...args) {
+          window.draws++
+          return draw.apply(this, args)
+        }
+      }
+    })
     await tour.goto(base)
     await tour.getByRole('button', { name: 'Ahora no' }).click()
     // En las pruebas Chromium no usa la tarjeta gráfica: la vuelta debe ir en fotos.
     if (engine === chromium) await tour.waitForSelector('.photos canvas')
     await checkTour(tour, errors)
     await checkDoubts(tour, name, axe, errors)
+    if (gl && tour.viewportSize().width <= 740) await checkRest(tour)
     assert.deepEqual(errors, [])
+    return gl
   } finally {
     await b.close()
     if (home) rmSync(home, { recursive: true, force: true })
   }
 }
-for (const profile of profiles)
-  if (!process.argv[2] || profile[2] === process.argv[2]) {
-    try {
-      await check(profile)
-    } catch (e) {
-      console.error(profile[2], e.message.slice(0, 750))
-      process.exitCode = 1
-    }
+const names = profiles.map(([, , name]) => name)
+const only = process.argv[2]
+if (only && !names.includes(only)) {
+  console.error('No existe el perfil «' + only + '». Usar uno de estos: ' + names.join(', '))
+  process.exit(1)
+}
+const passed = []
+const flat = []
+for (const profile of profiles) {
+  const name = profile[2]
+  if (only && name !== only) continue
+  try {
+    const gl = await check(profile)
+    passed.push(name)
+    if (!gl && name !== 'sin WebGL') flat.push(name)
+  } catch (e) {
+    console.error(name, e.message.slice(0, 750))
+    process.exitCode = 1
   }
+}
+// Lo que no se probó queda escrito: un resultado parcial no debe parecer completo.
+const missing = names.filter((name) => !passed.includes(name))
+console.log('Pasaron ' + passed.length + ' de ' + names.length + ' perfiles.')
+if (missing.length) console.log('Sin aprobar o sin ejecutar: ' + missing.join(', '))
+if (flat.length) console.log('Sin probar el 3D, porque no hubo WebGL: ' + flat.join(', '))
+if (process.env.AXE !== '1') console.log('Sin probar la accesibilidad: falta AXE=1')

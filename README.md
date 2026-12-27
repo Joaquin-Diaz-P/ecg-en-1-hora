@@ -11,7 +11,7 @@ Usar Node.js 22.12 o posterior y npm. Desde la raíz del repositorio, ejecutar `
 - `npm run lint` revisa el código. `npm test` verifica tiempos, señales, mediciones, mallas y secuencias de activación.
 - Instalar los motores de prueba con `npx playwright install chromium webkit firefox`.
 - `AXE=1 npm run verify` ejecuta el análisis estático, las pruebas unitarias, la compilación y los recorridos de navegador con controles automáticos de accesibilidad. En Windows se puede definir AXE en el entorno antes de ejecutar npm.
-- Para repetir un perfil después de compilar, usar por ejemplo `node scripts/browser-test.mjs iPhone`. El recorrido lee el contenido de `dist` desde disco e intercepta las peticiones externas. La emulación de iPhone y iPad permite revisar dimensiones e interacción táctil. Conviene hacer también una pasada en dispositivos físicos.
+- Para repetir un perfil después de compilar, usar por ejemplo `node scripts/browser-test.mjs iPhone`. Al final se indica cuántos perfiles pasaron y qué quedó sin probar. El recorrido lee el contenido de `dist` desde disco e intercepta las peticiones externas. La emulación de iPhone y iPad permite revisar dimensiones e interacción táctil. Conviene hacer también una pasada en dispositivos físicos.
 
 ## Distribución
 
